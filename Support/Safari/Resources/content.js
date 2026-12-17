@@ -24,13 +24,15 @@
     if (!ev.isTrusted) return; if (top) { const o = [ev.screenX - ev.clientX, ev.screenY - ev.clientY, innerWidth, innerHeight].map(Math.round).join(); if (o !== offset) { offset = o; send({ k: 'geo', sx: ev.screenX, sy: ev.screenY, x: ev.clientX, y: ev.clientY, w: innerWidth, h: innerHeight }); } }
     const e = target(ev), c = e && climb(e, CAN); if (c === over) return; over = c; still = false; clearTimeout(timer); if (c) timer = setTimeout(() => { key = Math.random(); still = true; send({ k: 'rest', key }); }, 140);
   }
+  // A finger gives no warning, so the picture is taken as it lands, before it lifts and the page reacts
+  function touch(ev) { if (!ev.isTrusted || ev.touches.length !== 1) return; clearTimeout(timer); over = null; key = Math.random(); still = true; send({ k: 'rest', key, now: true }); }
   function down(ev) {
     if (!ev.isTrusted || ev.button === 1 || ev.button > 2) return; const e = target(ev); if (!e) return; clearTimeout(timer); if (ev.detail > 1 && ev.button === 0) return ev.detail === 2 ? send({ k: 'double' }) : undefined;
     send({ k: 'click', key, still, right: ev.button === 2, what: words(e), top, x: ev.clientX, y: ev.clientY, w: innerWidth, h: innerHeight, sx: ev.screenX, sy: ev.screenY }); still = false; over = null;
   }
   function chose(ev) { const e = ev.composedPath()[0]; if (!ev.isTrusted || e?.localName !== 'select' || e.multiple) return; const n = label(e), o = clean(e.selectedOptions[0]?.textContent); if (o) send({ k: 'choose', what: n ? quote(n, 'list') : null, text: `“${o}”` + (n ? ` from the “${n}” list` : '') }); }
-  const on = [['mousemove', move], ['mousedown', down], ['change', chose], ['scroll', spoil], ['wheel', spoil], ['keydown', spoil], ['resize', spoil]];
+  const on = [['mousemove', move], ['mousedown', down], ['change', chose], ['scroll', spoil], ['wheel', spoil], ['keydown', spoil], ['resize', spoil], ['touchstart', touch], ['touchmove', spoil]];
   for (const [t, f] of on) addEventListener(t, f, { capture: true, passive: true });
   function off() { for (const [t, f] of on) removeEventListener(t, f, { capture: true }); clearTimeout(timer); globalThis.__quanticast = false; }
-  chrome.runtime.onMessage.addListener(function h(m) { if (m.off === 'guide') { off(); chrome.runtime.onMessage.removeListener(h); } });
+  chrome.runtime.onMessage.addListener(function h(m, from, reply) { if (m.ask === 'frames' && top) { reply({ w: innerWidth, h: innerHeight, l: [...document.querySelectorAll('iframe,frame')].map(f => { const r = f.getBoundingClientRect(); return { src: f.src, x: r.x + f.clientLeft, y: r.y + f.clientTop, w: f.clientWidth, h: f.clientHeight }; }).filter(r => r.w > 1 && r.h > 1) }); return; } if (m.off === 'guide') { off(); chrome.runtime.onMessage.removeListener(h); } });
 })();

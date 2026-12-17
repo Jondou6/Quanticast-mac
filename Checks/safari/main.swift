@@ -21,7 +21,7 @@ func check(_ ok: Bool, _ what: String) { print(ok ? "ok    " : "FAILED", what); 
 }
 @MainActor final class Win: NSObject, WKWebExtensionWindow {
     let ns: NSWindow; var list: [Tab] = [], active: Tab?; var controller: WKWebExtensionController?
-    override init() { ns = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false); super.init() }
+    override init() { ns = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false); super.init(); ns.acceptsMouseMovedEvents = true }
     func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] { list }
     func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? { active }
     func windowType(for context: WKWebExtensionContext) -> WKWebExtension.WindowType { .normal }
@@ -50,9 +50,10 @@ func nap(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)
 
 @MainActor func run() async throws {
     guard CommandLine.arguments.count > 1 else { print("give the extension's folder"); exit(2) }
+    WKWebExtension.MatchPattern.registerCustomURLScheme("safari-web-extension")
     let x = try await WKWebExtension(resourceBaseURL: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).absoluteURL); for e in x.errors { print("   manifest:", e.localizedDescription) }
     check(x.manifestVersion == 3 && x.displayName == "QuantiCast", "manifest reads"); check(x.hasBackgroundContent && !x.optionalPermissionMatchPatterns.isEmpty, "background and optional site access")
-    let ctl = WKWebExtensionController(configuration: .nonPersistent()), win = Win(), host = Host(win), c = WKWebExtensionContext(for: x); ctl.delegate = host; win.controller = ctl
+    let ctl = WKWebExtensionController(configuration: .nonPersistent()), win = Win(), host = Host(win), c = WKWebExtensionContext(for: x); ctl.delegate = host; c.baseURL = URL(string: "safari-web-extension://\(UUID().uuidString.lowercased())/")!; win.controller = ctl
     for p in x.requestedPermissions { c.setPermissionStatus(.grantedExplicitly, for: p) }; for p in x.optionalPermissionMatchPatterns { c.setPermissionStatus(.grantedExplicitly, for: p) }
     ctl.didOpenWindow(win); ctl.didFocusWindow(win); try ctl.load(c); do { try await c.loadBackgroundContent() } catch { print("   background:", error) }
     let cfg = WKWebViewConfiguration(); cfg.webExtensionController = ctl; cfg.websiteDataStore = .nonPersistent(); let site = win.add(page(cfg)); site.web.load(URLRequest(url: URL(string: "http://localhost:8124/index.html")!)); _ = await until(10) { !site.web.isLoading && site.web.url != nil }
@@ -62,16 +63,17 @@ func nap(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)
     print("   page errors:", await js(app.web, "return JSON.stringify(window.__e)") ?? "?")
     print("   start:", await js(app.web, "return JSON.stringify(await chrome.runtime.sendMessage({k:'start'}))") ?? "nothing"); await nap(0.8); win.show(site); await nap(0.5)
 
-    var clock = 1
+    var clock = 1, still = false
     func event(_ t: NSEvent.EventType, _ p: NSPoint, _ n: Int) -> NSEvent { clock += 1; return NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.ns.windowNumber, context: nil, eventNumber: clock, clickCount: n, pressure: t == .leftMouseDown ? 1 : 0)! }
     func click(_ sel: String, frame: CGPoint? = nil, times: Int = 1, right: Bool = false) async {
         guard let r = await js(site.web, "const r=document.querySelector('\(sel)').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.x,r.y]") as? [Double] else { check(false, "finding \(sel)"); return }
         let q = frame.map { CGPoint(x: r[2] + $0.x, y: r[3] + $0.y) } ?? CGPoint(x: r[0], y: r[1]), p = site.web.convert(NSPoint(x: q.x, y: site.web.isFlipped ? q.y : site.web.bounds.height - q.y), to: nil)
-        site.web.mouseMoved(with: event(.mouseMoved, NSPoint(x: p.x - 3, y: p.y), 0)); await nap(0.05); site.web.mouseMoved(with: event(.mouseMoved, p, 0)); await nap(0.45)
+        if !still { for d in [40.0, 3, 0] { win.ns.sendEvent(event(.mouseMoved, NSPoint(x: p.x - d, y: p.y), 0)); await nap(0.05) } }; await nap(0.5)
         for n in 1...times { if right { site.web.rightMouseDown(with: event(.rightMouseDown, p, n)); site.web.rightMouseUp(with: event(.rightMouseUp, p, n)) } else { site.web.mouseDown(with: event(.leftMouseDown, p, n)); site.web.mouseUp(with: event(.leftMouseUp, p, n)) } }
         await nap(1.1)
     }
-    await click("h1"); await click("#go"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#ic"); await click("#nm"); _ = await js(site.web, "nm.value='PRIVATE';pw.value='hunter2'"); await click("#pw"); await click("#cb"); await click("#bare"); await click("iframe", frame: CGPoint(x: 250, y: 56)); await click("#go", times: 2); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#lnk")
+    await click("h1"); await click("#go"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#ic"); await click("#nm"); _ = await js(site.web, "nm.value='PRIVATE';pw.value='hunter2'"); await click("#pw"); await click("#cb"); await click("#bare"); still = true; await click("iframe", frame: CGPoint(x: 250, y: 56)); still = false; await click("#go", times: 2); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#lnk")
+    print("   pointer seen by the page:", await js(site.web, "return window.__moves||0") ?? "?")
     await nap(1); win.show(app); print("   stop:", await js(app.web, "return JSON.stringify(await chrome.runtime.sendMessage({k:'stop'}))") ?? "nothing")
     let shown = await until(12) { (await js(app.web, "return document.querySelectorAll('.step').length") as? Int ?? 0) > 0 }; check(shown, "steps appear in the editor"); await nap(1)
     let t = await js(app.web, "return [...document.querySelectorAll('.step textarea')].map(x=>x.value)") as? [String] ?? []; for (i, s) in t.enumerated() { print("   \(i + 1)", s) }

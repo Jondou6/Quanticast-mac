@@ -25,16 +25,19 @@ async function undo() { const g = await state(); if (!g.on || !g.n) return; cons
 // ---- pictures. Safari allows two a second, so one is taken early, while the pointer rests on something that can be clicked
 let early = null, lastShot = 0; const geo = new Map();
 async function picture(win, tries = 3) { for (; ;) try { lastShot = Date.now(); const d = await chrome.tabs.captureVisibleTab(win, { format: 'png' }), b = atob(d.slice(d.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type: 'image/png' }); } catch (e) { if (--tries <= 0) throw e; await wait(550); } }
-async function rest(m, tab) { if (!tab.active || Date.now() - lastShot < 600 || (await state()).paused) return; const at = Date.now(), blob = picture(tab.windowId, 1); blob.catch(() => { }); early = { tab: tab.id, key: m.key, at, blob }; }
-async function place(m, tab) { // where in the picture, from 0 to 1. Inside a frame, worked out from the pointer's place on the screen
-  if (m.top) return [m.x / m.w, m.y / m.h]; const g = geo.get(tab.id); if (!g) return null; const z = await Promise.resolve(chrome.tabs.getZoom?.(tab.id)).catch(() => 1) || 1, p = [(m.sx - g.sx + g.x * z) / (g.w * z), (m.sy - g.sy + g.y * z) / (g.h * z)]; return p.every(v => v >= 0 && v <= 1) ? p : null;
+async function rest(m, tab) { if (!tab.active || (!m.now && Date.now() - lastShot < 600) || (await state()).paused) return; const at = Date.now(), blob = picture(tab.windowId, 1); blob.catch(() => { }); early = { tab: tab.id, key: m.key, at, blob }; }
+async function inFrame(m, tab, from) { // without pointer movement to go by, as on an iPhone: ask the page where its frames are
+  const r = await chrome.tabs.sendMessage(tab.id, { ask: 'frames' }, { frameId: 0 }).catch(() => null); if (!r?.l) return null; const same = r.l.filter(f => f.src === from.url), f = same.length === 1 ? same[0] : r.l.length === 1 ? r.l[0] : null; return f && [(f.x + m.x * f.w / m.w) / r.w, (f.y + m.y * f.h / m.h) / r.h];
 }
-function click(m, tab) {
+async function place(m, tab, from) { // where in the picture, from 0 to 1. Inside a frame, worked out from the pointer's place on the screen
+  if (m.top) return [m.x / m.w, m.y / m.h]; const g = geo.get(tab.id); if (!g) return inFrame(m, tab, from); const z = await Promise.resolve(chrome.tabs.getZoom?.(tab.id)).catch(() => 1) || 1, p = [(m.sx - g.sx + g.x * z) / (g.w * z), (m.sy - g.sy + g.y * z) / (g.h * z)]; return p.every(v => v >= 0 && v <= 1) ? p : null;
+}
+function click(m, tab, from) {
   const use = early && early.tab === tab.id && early.key === m.key && m.still && Date.now() - early.at < 4000 ? early.blob : null; early = null; const shot = (use ?? Promise.reject()).catch(() => picture(tab.windowId)); shot.catch(() => { });
   return inTurn(async () => {
     const g = await state(); if (!g.on || g.paused) return; const site = new URL(tab.url).hostname.replace(/^www\./, ''), what = m.what || 'the spot marked in the picture', verb = m.right ? 'right-click ' : 'click ', text = site !== g.site ? `On ${site}, ${verb}${what}` : verb[0].toUpperCase() + verb.slice(1) + what;
     await tx('steps', s => s.put({ id: Date.now(), blob: null, text, at: null })).catch(() => { }); const id = (await tx('steps', s => s.getAllKeys())).at(-1);
-    try { const blob = await shot, at = await place(m, tab); await tx('steps', s => s.put({ id, blob, text, at, what })); } catch { await tx('steps', s => s.delete(id)); return; }
+    try { const blob = await shot, at = await place(m, tab, from); await tx('steps', s => s.put({ id, blob, text, at, what })); } catch { await tx('steps', s => s.delete(id)); return; }
     await setState({ ...(await state()), n: (await tx('steps', s => s.getAllKeys())).length, site });
   });
 }
@@ -51,7 +54,7 @@ const run = {
 };
 chrome.runtime.onMessage.addListener((m, from, reply) => {
   const f = Object.hasOwn(run, m.k) && run[m.k]; if (!f) return; const page = ['click', 'rest', 'geo', 'double', 'choose'].includes(m.k); if (page !== !!(from.tab && !from.url?.startsWith(chrome.runtime.getURL('')))) return; // web pages only ever report clicks
-  Promise.resolve(f(m, from.tab)).then(() => reply({ ok: true }), e => reply({ error: e.message })); return true;
+  Promise.resolve(f(m, from.tab, from)).then(() => reply({ ok: true }), e => reply({ error: e.message })); return true;
 });
 chrome.commands.onCommand.addListener(async c => { if (c === 'snap') return snap().catch(() => openPage('snap')); if ((await state()).on) return stop(); if (await chrome.permissions.contains({ origins: ['<all_urls>'] })) await start(); else openPage('guide'); });
 chrome.permissions.onAdded.addListener(async () => { const { want } = await chrome.storage.session.get('want'); await chrome.storage.session.remove('want'); if (want && Date.now() - want < 120000) await start(); }); // Safari's question closes the little window that asked

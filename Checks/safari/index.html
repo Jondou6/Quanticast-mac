@@ -4,4 +4,4 @@
 <p><label for=st>State</label><select id=st><option>Ohio<option>South Carolina</select> <label><input type=checkbox id=cb>Include tax</label></p>
 <div contenteditable=true id=ce style="border:1px solid;padding:8px">secret typed text</div><div id=bare style="width:200px;height:40px;background:#def"></div>
 <iframe src="http://127.0.0.1:8124/frame.html" style="width:500px;height:120px;border:2px solid #999;margin-top:20px"></iframe>
-<script>go.onclick=()=>{document.body.style.background='#222'}</script>
+<script>addEventListener('mousemove',()=>window.__moves=(window.__moves||0)+1);go.onclick=()=>{document.body.style.background='#222'}</script>
