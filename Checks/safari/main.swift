@@ -68,12 +68,13 @@ func nap(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)
     func click(_ sel: String, frame: CGPoint? = nil, times: Int = 1, right: Bool = false) async {
         guard let r = await js(site.web, "const r=document.querySelector('\(sel)').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.x,r.y]") as? [Double] else { check(false, "finding \(sel)"); return }
         let q = frame.map { CGPoint(x: r[2] + $0.x, y: r[3] + $0.y) } ?? CGPoint(x: r[0], y: r[1]), p = site.web.convert(NSPoint(x: q.x, y: site.web.isFlipped ? q.y : site.web.bounds.height - q.y), to: nil)
-        if !still { for d in [40.0, 3, 0] { win.ns.sendEvent(event(.mouseMoved, NSPoint(x: p.x - d, y: p.y), 0)); await nap(0.05) } }; await nap(0.5)
+        if !still { for d in [40.0, 3, 0] { let e = event(.mouseMoved, NSPoint(x: p.x - d, y: p.y), 0); for a in site.web.trackingAreas where a.options.contains(.mouseMoved) { (a.owner as? NSObject)?.perform(#selector(NSResponder.mouseMoved(with:)), with: e) }; await nap(0.05) } }; await nap(0.5)
         for n in 1...times { if right { site.web.rightMouseDown(with: event(.rightMouseDown, p, n)); site.web.rightMouseUp(with: event(.rightMouseUp, p, n)) } else { site.web.mouseDown(with: event(.leftMouseDown, p, n)); site.web.mouseUp(with: event(.leftMouseUp, p, n)) } }
         await nap(1.1)
     }
     await click("h1"); await click("#go"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#ic"); await click("#nm"); _ = await js(site.web, "nm.value='PRIVATE';pw.value='hunter2'"); await click("#pw"); await click("#cb"); await click("#bare"); still = true; await click("iframe", frame: CGPoint(x: 250, y: 56)); still = false; await click("#go", times: 2); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#lnk")
     print("   pointer seen by the page:", await js(site.web, "return window.__moves||0") ?? "?")
+    print("   frames:", await js(app.web, "const t=(await chrome.tabs.query({})).find(q=>(q.url||'').includes('8124'));if(!t)return 'no tab '+JSON.stringify(await chrome.tabs.query({}));try{return t.url+' '+JSON.stringify(await chrome.tabs.sendMessage(t.id,{ask:'frames'},{frameId:0}))}catch(e){return 'error '+e.message}") ?? "nothing")
     await nap(1); win.show(app); print("   stop:", await js(app.web, "return JSON.stringify(await chrome.runtime.sendMessage({k:'stop'}))") ?? "nothing")
     let shown = await until(12) { (await js(app.web, "return document.querySelectorAll('.step').length") as? Int ?? 0) > 0 }; check(shown, "steps appear in the editor"); await nap(1)
     let t = await js(app.web, "return [...document.querySelectorAll('.step textarea')].map(x=>x.value)") as? [String] ?? []; for (i, s) in t.enumerated() { print("   \(i + 1)", s) }
