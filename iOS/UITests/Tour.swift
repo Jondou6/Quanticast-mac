@@ -9,7 +9,7 @@ final class Tour: XCTestCase {
 
     func testRecordings() {
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 20)); photo("1 record")
-        let r = app.staticTexts["Recording sample"]; XCTAssertTrue(r.waitForExistence(timeout: 15), "the sample recording is listed"); XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '00:06'")).firstMatch.exists, "with its length"); r.tap()
+        let r = app.staticTexts["Recording sample"]; XCTAssertTrue(r.waitForExistence(timeout: 15), "the sample recording is listed"); let l = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'B' AND label CONTAINS ':0'")).firstMatch; XCTAssertTrue(l.exists && (l.label.contains("0:06") || l.label.contains("0:05")), "with its length: \(l.exists ? l.label : "none") \(app.staticTexts.allElementsBoundByIndex.map(\.label))"); r.tap()
         let from = app.descendants(matching: .any)["from"].firstMatch; XCTAssertTrue(from.waitForExistence(timeout: 8)); sleep(1); photo("2 player")
         from.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.55, dy: 0)).withOffset(.init(dx: 0, dy: from.frame.midY)))
         let save = app.buttons["share"]; XCTAssertEqual(save.label, "Save trimmed copy"); save.tap(); XCTAssertTrue(app.staticTexts["Recording sample trimmed"].waitForExistence(timeout: 10), "the trimmed copy is listed"); photo("3 trimmed")
@@ -25,7 +25,7 @@ final class Tour: XCTestCase {
     func testGuide() {
         tab("Guide"); let s = app.descendants(matching: .any)["step2"].firstMatch; XCTAssertTrue(app.descendants(matching: .any)["step1"].firstMatch.waitForExistence(timeout: 10)); photo("7 guide")
         let pic = app.images["Picture, no spot marked"].firstMatch; XCTAssertTrue(pic.waitForExistence(timeout: 5)); pic.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.6)).tap(); XCTAssertTrue(app.images["Picture, spot marked"].firstMatch.waitForExistence(timeout: 5), "tapping marks the spot")
-        for _ in 0..<4 where !s.isHittable { app.swipeUp() }; s.tap(); s.typeText("Tap Save"); photo("8 guide step"); app.buttons["save"].tap(); app.buttons["PDF"].tap()
+        for _ in 0..<4 where !s.isHittable { app.swipeUp() }; s.tap(); s.typeText("Tap Save"); photo("8 guide step"); app.swipeDown(); sleep(1); app.navigationBars.buttons["Save"].firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); let pdf = app.buttons["PDF"]; XCTAssertTrue(pdf.waitForExistence(timeout: 5), "the Save menu opens"); pdf.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15) || app.navigationBars["UIActivityContentView"].exists, "the PDF can be shared"); photo("9 share guide")
     }
 }

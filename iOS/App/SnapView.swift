@@ -52,9 +52,9 @@ struct EditorView: View {
                 VStack(spacing: 8) {
                     Text(hint).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     HStack(spacing: 14) { ForEach(Array(Markup.colors.enumerated()), id: \.offset) { i, c in Button { e.choose(color: i) } label: { Circle().fill(Color(uiColor: c)).frame(width: 26, height: 26).padding(4).overlay(Circle().stroke(e.color == i ? Brand.red : .clear, lineWidth: 2.5)) }.accessibilityLabel(["Red", "Orange", "Yellow", "Green", "Blue", "Black"][i]) } }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) { ForEach(Tool.allCases, id: \.self) { t in Button { e.tool = t } label: { VStack(spacing: 4) { Image(systemName: t.symbol).font(.system(size: 20)).frame(height: 24); Text(t.name).font(.caption2) }.frame(width: 64, height: 54).foregroundStyle(e.tool == t ? Brand.red : .primary).background(RoundedRectangle(cornerRadius: 10).fill(e.tool == t ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear))) }.accessibilityLabel(t.name).accessibilityAddTraits(e.tool == t ? .isSelected : []) } }.padding(.horizontal, 12)
-                    }.frame(maxWidth: 560)
+                    Group {
+                        HStack(spacing: 2) { ForEach(Tool.allCases, id: \.self) { t in Button { e.tool = t } label: { VStack(spacing: 4) { Image(systemName: t.symbol).font(.system(size: 20)).frame(height: 24); Text(t.name).font(.caption2).lineLimit(1).minimumScaleFactor(0.7) }.frame(maxWidth: .infinity, minHeight: 54).foregroundStyle(e.tool == t ? Brand.red : .primary).background(RoundedRectangle(cornerRadius: 10).fill(e.tool == t ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear))) }.accessibilityLabel(t.name).accessibilityAddTraits(e.tool == t ? .isSelected : []) } }.padding(.horizontal, 6)
+                    }.frame(maxWidth: 600)
                 }.padding(.vertical, 8)
             }
             .navigationBarTitleDisplayMode(.inline)

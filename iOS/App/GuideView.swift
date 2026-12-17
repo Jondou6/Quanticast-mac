@@ -34,7 +34,7 @@ struct GuideView: View {
                 }
                 if !store.inbox.isEmpty { Section("From Safari") { ForEach(store.inbox, id: \.self) { u in Button { store.sharing = .init(items: [u]) } label: { Label(u.lastPathComponent, systemImage: "doc") }.swipeActions { Button("Delete", role: .destructive) { store.delete(u) } } } } }
             }
-            .navigationTitle("Guide").toolbar { if !store.steps.isEmpty { Menu("Save") { Button("PDF") { make(.pdf) }; Button("Word") { make(.word) }; Button("Web page") { make(.web) } }.disabled(making).accessibilityIdentifier("save") } }
+            .navigationTitle("Guide").scrollDismissesKeyboard(.immediately).toolbar { if !store.steps.isEmpty { Menu("Save") { Button("PDF") { make(.pdf) }; Button("Word") { make(.word) }; Button("Web page") { make(.web) } }.disabled(making).accessibilityIdentifier("save") } }
             .confirmationDialog("Start a new guide?", isPresented: $clearing, titleVisibility: .visible) { Button("Delete This Guide", role: .destructive) { store.steps = []; store.title = ""; store.saveGuide() } } message: { Text("This one is removed from the app. Files you saved stay.") }
         }
         .onChange(of: picks) { _, p in guard !p.isEmpty else { return }; picks = []; Task { await load(p) } }
