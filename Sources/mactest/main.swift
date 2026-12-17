@@ -44,7 +44,7 @@ MainActor.assumeIsolated {
     e.tool = .write; e.press(P(400, 400)); e.type("Hi"); e.type("!"); e.backspace(); e.tool = .number; check(e.marks.last?.text == "Hi" && !e.typing, "typing")
     e.tool = .write; e.press(P(500, 400)); e.type("  "); e.finishTyping(); check(e.marks.count == 2, "empty text isn't kept")
     e.tool = .number; e.press(P(50, 50)); e.press(P(60, 60)); check(e.marks.suffix(2).map(\.n) == [1, 2], "numbers count up")
-    go(.crop, P(50, 40), P(650, 440)); check(e.base.width == 600 && e.base.height == 400 && e.marks[0].a == P(100, 90) && e.tool == .arrow, "crop moves the markup along"); check(near(px(e.output(), 5, 5), green) && near(px(e.output(), 5, 395), blue), "crop keeps the right part")
+    go(.crop, P(50, 40), P(650, 440)); check(e.base.width == 600 && e.base.height == 400 && e.marks[0].a == P(100, 90) && e.tool == .arrow, "crop moves the markup along"); check(near(px(e.output(), 300, 5), green) && near(px(e.output(), 300, 395), blue), "crop keeps the right part")
     e.undo(); check(e.base.width == 1100 && e.marks[0].a == P(150, 130), "undo a crop")
     go(.arrow, P(1000, 600), P(5000, 9000)); check(e.marks.last!.b == P(1100, 700), "markup stays on the picture")
     e.tool = .select; e.press(P(150, 150)); e.release(); e.delete(); check(!e.marks.contains { $0.tool == .box }, "delete"); e.choose(color: 4); check(e.color == 4, "color")
