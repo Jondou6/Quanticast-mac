@@ -1,0 +1,19 @@
+# Builds the app on one of GitHub's Macs after each upload, or by hand from the Actions tab.
+name: Mac build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build.command
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantiCast-Mac
+          path: |
+            dist/QuantiCast.dmg
+            build.log

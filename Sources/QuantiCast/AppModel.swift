@@ -1,0 +1,163 @@
+import AppKit
+import AVFoundation
+import QuantiCore
+import SwiftUI
+
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+    enum Phase { case idle, counting(Int), starting, recording, saving }
+    struct Problem: Identifiable { let id = UUID(); let title: String, detail: String, opensPrivacy: Bool }
+
+    @Published private(set) var phase = Phase.idle
+    @Published private(set) var live = Recorder.State()
+    @Published private(set) var sources: [Sources.Item] = [.init(id: "display:0", name: "Whole screen")]
+    @Published private(set) var mics: [AVCaptureDevice] = []
+    @Published private(set) var headline = "Ready to record", note = "Choose what to record, then press Record."
+    @Published private(set) var last: URL?
+    @Published var problem: Problem?
+    @Published var mode: Mode { didSet { defaults.set(mode.rawValue, forKey: "Mode"); settings = AppModel.load(mode) } }
+    @Published var settings: ModeSettings { didSet { if let d = try? JSONEncoder().encode(settings) { defaults.set(d, forKey: "Settings." + mode.rawValue) } } }
+    @Published var micID: String { didSet { defaults.set(micID, forKey: "Microphone") } } // "" = the Mac's default
+    @Published private(set) var folder: URL
+
+    private let defaults = UserDefaults.standard, recorder = Recorder()
+    private var timer: Timer?, counting: Task<Void, Never>?, keys: HotKeys?
+
+    private static func load(_ m: Mode) -> ModeSettings { UserDefaults.standard.data(forKey: "Settings." + m.rawValue).flatMap { try? JSONDecoder().decode(ModeSettings.self, from: $0) } ?? .standard(m) }
+
+    private init() {
+        let m = Mode(rawValue: UserDefaults.standard.string(forKey: "Mode") ?? "") ?? .meeting
+        mode = m; settings = AppModel.load(m); micID = UserDefaults.standard.string(forKey: "Microphone") ?? ""
+        folder = UserDefaults.standard.string(forKey: "Folder").map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiCast")
+        recorder.onStopped = { [weak self] e in Task { @MainActor in await self?.stop(); self?.problem = .init(title: e.title, detail: e.detail, opensPrivacy: false) } }
+        keys = HotKeys(record: { [weak self] in self?.toggle() }, pause: { [weak self] in self?.pause() })
+        recover()
+    }
+
+    /// A recording cut off by a crash or power loss is repaired the next time the app opens.
+    private func recover() {
+        guard let p = defaults.string(forKey: "Unfinished") else { return }
+        let u = URL(fileURLWithPath: p)
+        if FileManager.default.fileExists(atPath: p) {
+            switch Movie.finish(u) {
+            case .fixed, .alreadyPlain: last = u; headline = "Recording recovered"; note = describe(u)
+            case .diskError: return // not reachable right now: try again next time
+            default: note = "The last recording was cut off before anything was stored."
+            }
+        }
+        defaults.removeObject(forKey: "Unfinished")
+    }
+
+    func refresh() async {
+        guard phase == .idle else { return }
+        mics = Sources.microphones()
+        guard CGPreflightScreenCaptureAccess() else { return } // asking for the list would bring up the permission prompt
+        if var s = try? await Sources.refresh() {
+            if settings.source.hasPrefix("app:") && !s.contains(where: { $0.id == settings.source }) { s.append(.init(id: settings.source, name: "That app is not open")) }
+            else if !s.contains(where: { $0.id == settings.source }) { settings.source = "display:0" }
+            sources = s
+        }
+    }
+
+    var sizeNote: String {
+        var w = 1920, h = 1080
+        if settings.source.hasPrefix("display:"), let d = Sources.display(Int(settings.source.dropFirst(8)) ?? 0) { let p = Recorder.filter(for: .display(d)).1; (w, h) = p }
+        else if settings.source.hasPrefix("app:"), let v = Sources.window(String(settings.source.dropFirst(4))), let d = Sources.display(containing: v.frame) { let p = Recorder.filter(for: .window(v, on: d)).1; (w, h) = p }
+        let e = Plan.encodedSize(w, h), g = Plan.gigabytesPerHour(e.w, e.h, fps: settings.fps, quality: settings.quality, audio: settings.sound || settings.mic)
+        return String(format: "%@ %.1f GB per hour", settings.source == "area" ? "Up to" : "About", max(0.1, g))
+    }
+
+    var status: String {
+        switch phase {
+        case .idle: return note
+        case .counting(let n): return "Starting in \(n)"
+        case .starting: return "Starting…"
+        case .saving: return "Saving…"
+        case .recording:
+            if live.paused { return "Paused" }
+            if live.micMissing { return "Recording, but no microphone was found" }
+            if settings.mic && !live.micHeard && live.elapsed > 6 { return "Recording, but your microphone is silent. Is it muted?" }
+            return live.windowLost ? "Window closed. Still recording sound" : "Recording"
+        }
+    }
+
+    func toggle() {
+        switch phase {
+        case .idle: counting = Task { await start() }
+        case .counting: counting?.cancel(); Countdown.hide(); phase = .idle
+        case .recording: Task { await stop() }
+        case .starting, .saving: break
+        }
+    }
+    func pause() { guard phase == .recording else { return }; recorder.setPaused(!live.paused); live = recorder.state() }
+
+    private func start() async {
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+            problem = .init(title: "Allow QuantiCast to record the screen", detail: "In System Settings, turn on QuantiCast under Screen & System Audio Recording. macOS then asks you to quit and reopen QuantiCast.", opensPrivacy: true); return
+        }
+        phase = .starting
+        do {
+            if settings.mic, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
+            if settings.mic, AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
+                phase = .idle; problem = .init(title: "QuantiCast can't use the microphone", detail: "Turn it on in System Settings, Privacy & Security, Microphone. Or turn off Microphone here to record without your voice.", opensPrivacy: false); return
+            }
+            _ = try await Sources.refresh()
+            guard let t = try await target() else { phase = .idle; return }
+            if settings.countdown {
+                for n in [3, 2, 1] { phase = .counting(n); Countdown.show(n, on: t); try await Task.sleep(nanoseconds: 1_000_000_000) }
+                Countdown.hide(); phase = .starting; try await Task.sleep(nanoseconds: 80_000_000) // the "1" has to be off the screen
+            }
+            try Task.checkCancellation()
+            try await recorder.begin(.init(target: t, settings: settings, micID: micID.isEmpty ? nil : micID, folder: folder, name: Files.stamp(mode)))
+            phase = .recording; live = recorder.state()
+            timer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in Task { @MainActor in self?.refreshLive() } }
+        } catch is CancellationError { Countdown.hide(); phase = .idle } catch {
+            Countdown.hide(); phase = .idle; let e = error as? RecorderError ?? Recorder.explain(error); headline = "Nothing was recorded"; note = "Press Record to try again."; problem = .init(title: e.title, detail: e.detail, opensPrivacy: false)
+        }
+    }
+
+    private func refreshLive() {
+        guard phase == .recording else { return }
+        var s = recorder.state(); func bar(_ v: Float) -> Float { v > 0.001 ? min(1, max(0, 1 + log10(v) / 2.5)) : 0 }
+        s.sound = max(bar(s.sound), live.sound - 0.08); s.mic = max(bar(s.mic), live.mic - 0.08); live = s
+    }
+
+    private func target() async throws -> Target? {
+        let s = settings.source
+        if s == "area" { return await AreaPicker.pick() }
+        if s.hasPrefix("app:") {
+            guard let w = Sources.window(String(s.dropFirst(4))), let d = Sources.display(containing: w.frame) else { throw RecorderError(title: "That app isn't open", detail: "Open it first, or choose something else to record.") }
+            return .window(w, on: d)
+        }
+        guard let d = Sources.display(Int(s.dropFirst(8)) ?? 0) else { throw RecorderError(title: "No screen was found", detail: "") }
+        return .display(d)
+    }
+
+    func stop() async {
+        guard phase == .recording else { return }
+        phase = .saving; timer?.invalidate(); timer = nil
+        do { let u = try await recorder.end(); last = u; headline = "Recording saved"; note = describe(u) } catch {
+            let e = error as? RecorderError ?? Recorder.explain(error); headline = "Nothing was recorded"; note = "Press Record to try again."; problem = .init(title: e.title, detail: e.detail, opensPrivacy: false)
+        }
+        phase = .idle; live = .init()
+    }
+
+    func trimmed(_ u: URL) { last = u; headline = "Trimmed copy saved"; note = describe(u) }
+    private func describe(_ u: URL) -> String { "\(u.lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file)))" }
+
+    func play() { if let u = last { NSWorkspace.shared.open(u) } }
+    func reveal() {
+        if let u = last, FileManager.default.fileExists(atPath: u.path) { NSWorkspace.shared.activateFileViewerSelecting([u]) } else { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); NSWorkspace.shared.open(folder) }
+    }
+    func chooseFolder() {
+        let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.directoryURL = folder; p.prompt = "Save Here"
+        if p.runModal() == .OK, let u = p.url { folder = u; defaults.set(u.path, forKey: "Folder"); last = nil; headline = "Ready to record"; note = "Saving to \(u.lastPathComponent)" }
+    }
+    @Published var trimRequest: URL?
+    func trimLast() { if let u = last, FileManager.default.fileExists(atPath: u.path) { trimRequest = u } else { chooseAndTrim() } }
+    func chooseAndTrim() { let p = NSOpenPanel(); p.allowedContentTypes = [.mpeg4Movie]; p.directoryURL = folder; p.message = "Choose a recording to trim"; if p.runModal() == .OK { trimRequest = p.url } }
+    func openPrivacy() { if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(u) } }
+}
+
+extension AppModel.Phase: Equatable {}
