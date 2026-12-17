@@ -8,10 +8,11 @@ var targets: [Target] = [
     .executableTarget(name: "coretest", dependencies: ["QuantiCore"]),
 ]
 #if os(macOS)
-products.append(.executable(name: "QuantiCast", targets: ["QuantiCast"]))
+products += [.executable(name: "QuantiCast", targets: ["QuantiCast"]), .library(name: "QuantiCore", targets: ["QuantiCore"]), .library(name: "QuantiMarkup", targets: ["QuantiMarkup"]), .library(name: "QuantiPhone", targets: ["QuantiPhone"])]
 targets.append(.target(name: "QuantiMarkup", dependencies: ["QuantiCore"]))
-targets.append(.executableTarget(name: "mactest", dependencies: ["QuantiMarkup"]))
+targets.append(.target(name: "QuantiPhone", dependencies: ["QuantiCore"]))
+targets.append(.executableTarget(name: "mactest", dependencies: ["QuantiMarkup", "QuantiPhone"]))
 targets.append(.executableTarget(name: "QuantiCast", dependencies: ["QuantiCore", "QuantiMarkup"]))
 #endif
 
-let package = Package(name: "QuantiCast", platforms: [.macOS(.v14)], products: products, targets: targets, cxxLanguageStandard: .cxx17)
+let package = Package(name: "QuantiCast", platforms: [.macOS(.v14), .iOS(.v17)], products: products, targets: targets, cxxLanguageStandard: .cxx17)

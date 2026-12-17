@@ -1,7 +1,9 @@
 // Checks of markup, editing and PDF export, on a Mac:  swift run mactest
 import AppKit
+import AVFoundation
 import PDFKit
 import QuantiCore
+import QuantiPhone
 @testable import QuantiMarkup
 
 var bad = 0
@@ -60,5 +62,23 @@ if let p = doc?.page(at: 0) { // the first picture's top left is green and it is
     let im = p.thumbnail(of: CGSize(width: 612, height: 792), for: .mediaBox), r = NSBitmapImageRep(data: im.tiffRepresentation!)!, k = CGFloat(r.pixelsWide) / 612
     var seen: [String] = []; for y in stride(from: 100, to: 420, by: 4) { let c = r.colorAt(x: Int(70 * k), y: Int(CGFloat(y) * k))!.usingColorSpace(.sRGB)!; let s = c.greenComponent > c.blueComponent + 0.15 ? "green" : c.blueComponent > c.greenComponent + 0.25 ? "blue" : ""; if !s.isEmpty && seen.last != s { seen.append(s) } }
     check(Array(seen.prefix(2)) == ["green", "blue"], "PDF pictures are the right way up: \(seen)")
+}
+// The iPhone's recording writer, fed a made-up broadcast
+do {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("phone-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    func look(_ u: URL) -> (Double, CGSize, CGAffineTransform, Int, [Float]) {
+        let a = AVURLAsset(url: u), s = DispatchSemaphore(value: 0); var r = (0.0, CGSize.zero, CGAffineTransform.identity, 0, [Float]())
+        Task { do {
+            let v = try await a.loadTracks(withMediaType: .video).first, au = try await a.loadTracks(withMediaType: .audio); r.0 = try await a.load(.duration).seconds; r.3 = au.count; if let v { (r.1, r.2) = try await v.load(.naturalSize, .preferredTransform) }
+            if let t = au.first { let rd = try AVAssetReader(asset: a), o = AVAssetReaderTrackOutput(track: t, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); rd.add(o); rd.startReading()
+                while let b = o.copyNextSampleBuffer() { try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { r.4 += UnsafeBufferPointer(start: p, count: b.numSamples) } } } }
+        } catch { print("   ", error) }; s.signal() }
+        s.wait(); return r
+    }
+    func level(_ x: [Float], _ hz: Double) -> Double { let n = min(48000, x.count - 72000); guard n > 1000 else { return 0 }; var re = 0.0, im = 0.0; for i in 0..<n { let v = Double(x[72000 + i]), p = 2 * .pi * hz * Double(i) / 48000; re += v * cos(p); im += v * sin(p) }; return 2 * hypot(re, im) / Double(n) }
+    let w = SampleBroadcast.write(to: dir, name: "Phone", seconds: 5); check(w.failure == nil && w.url != nil, "phone recording is written \(w.failure.map { "\($0)" } ?? "")")
+    if let u = w.url { let f = Movie.finish(u), r = look(u); check(f == .fixed, "and repaired into an ordinary video"); check(abs(r.0 - 5) < 0.15 && r.1 == CGSize(width: 886, height: 1918) && r.3 == 1, String(format: "length %.2f, size %.0f × %.0f", r.0, r.1.width, r.1.height)); let a = level(r.4, 440), m = level(r.4, 1000); check(abs(a - 0.183) < 0.03 && abs(m - 0.183) < 0.03, String(format: "app sound %.3f and microphone %.3f both in the mix", a, m)); check((Movie(u)?.keys.count ?? 0) >= 2, "can be trimmed") }
+    let side = SampleBroadcast.write(to: dir, name: "Side", seconds: 2, turned: .left); if let u = side.url { _ = Movie.finish(u); check(look(u).2.b != 0, "held sideways, the video is turned") }
+    let cut = SampleBroadcast.write(to: dir, name: "Cut", seconds: 7, stopEarly: true); if let u = cut.url { let f = Movie.finish(u), r = look(u); check(f == .fixed && r.0 > 2.5, String(format: "cut off after 7 s, %.1f s are kept", r.0)) }
 }
 print(bad == 0 ? "All good on the Mac." : "\(bad) failed."); exit(bad == 0 ? 0 : 1)

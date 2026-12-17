@@ -1,5 +1,19 @@
-import AppKit
+import CoreGraphics
+import ImageIO
 import UniformTypeIdentifiers
+#if canImport(UIKit)
+import UIKit
+public typealias PlatformColor = UIColor
+typealias PlatformFont = UIFont
+extension UIColor { convenience init(srgbRed r: CGFloat, green g: CGFloat, blue b: CGFloat, alpha a: CGFloat) { self.init(red: r, green: g, blue: b, alpha: a) } }
+/// Text drawn inside goes to this context, whose y axis points down.
+func drawing(in c: CGContext, _ f: () -> Void) { UIGraphicsPushContext(c); f(); UIGraphicsPopContext() }
+#else
+import AppKit
+public typealias PlatformColor = NSColor
+typealias PlatformFont = NSFont
+func drawing(in c: CGContext, _ f: () -> Void) { NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true); f(); NSGraphicsContext.restoreGraphicsState() }
+#endif
 
 public enum Tool: Int, CaseIterable, Sendable {
     case select, arrow, box, mark, write, number, blur, crop
@@ -22,11 +36,11 @@ public struct Mark {
 }
 
 public enum Markup {
-    public static let colors: [NSColor] = [0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x0A84FF, 0x1D1D1F].map { (v: Int) in NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+    public static let colors: [PlatformColor] = [0xFF3B30, 0xFF9500, 0xFFCC00, 0x34C759, 0x0A84FF, 0x1D1D1F].map { (v: Int) in PlatformColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
     static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    static func string(_ s: String, _ size: CGFloat, _ c: NSColor, outline: CGFloat = 0) -> NSAttributedString {
-        var a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: c]
+    static func string(_ s: String, _ size: CGFloat, _ c: PlatformColor, outline: CGFloat = 0) -> NSAttributedString {
+        var a: [NSAttributedString.Key: Any] = [.font: PlatformFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: c]
         if outline > 0 { a[.strokeWidth] = outline / size * 100; a[.strokeColor] = c }
         return NSAttributedString(string: s, attributes: a)
     }
@@ -35,7 +49,7 @@ public enum Markup {
     static func make(_ w: Int, _ h: Int, _ f: (CGContext) -> Void) -> CGImage? {
         guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
         c.translateBy(x: 0, y: CGFloat(h)); c.scaleBy(x: 1, y: -1); c.interpolationQuality = .high
-        NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: true); f(c); NSGraphicsContext.restoreGraphicsState()
+        drawing(in: c) { f(c) }
         return c.makeImage()
     }
     static func place(_ i: CGImage, _ r: CGRect, _ c: CGContext) { c.saveGState(); c.translateBy(x: r.minX, y: r.maxY); c.scaleBy(x: 1, y: -1); c.draw(i, in: CGRect(origin: .zero, size: r.size)); c.restoreGState() }

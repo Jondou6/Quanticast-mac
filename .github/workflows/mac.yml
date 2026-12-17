@@ -2,7 +2,7 @@
 name: Mac build
 on:
   push:
-    branches: [main]
+    branches: [main, try-mac]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,9 @@ jobs:
         run: |
           APP=dist/QuantiCast.app
           lipo -archs $APP/Contents/MacOS/QuantiCast
-          codesign --verify --strict --verbose=2 $APP
+          codesign --verify --deep --strict --verbose=2 $APP
+          EXT="$APP/Contents/PlugIns/QuantiCast Safari.appex"; lipo -archs "$EXT/Contents/MacOS/QuantiCast Safari"; codesign -d --entitlements - "$EXT" 2>&1 | grep -c sandbox
+          open $APP; sleep 5; pluginkit -a "$PWD/$EXT"; sleep 2; pluginkit -mA -p com.apple.Safari.web-extension | grep quanticast && echo "ok     macOS lists the Safari extension" || echo "FAILED macOS does not list the Safari extension"; osascript -e 'tell application "QuantiCast" to quit'; sleep 2
           hdiutil verify -quiet dist/QuantiCast.dmg && echo "dmg ok"
           $APP/Contents/MacOS/QuantiCast --samples "$PWD/pictures"
           open $APP; sleep 8

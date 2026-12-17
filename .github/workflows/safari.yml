@@ -2,7 +2,7 @@
 name: Safari check
 on:
   push:
-    branches: [safari]
+    branches: [try-safari]
   workflow_dispatch:
 permissions:
   contents: read

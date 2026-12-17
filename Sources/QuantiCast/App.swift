@@ -1,4 +1,5 @@
 import AppKit
+import SafariServices
 import SwiftUI
 
 @main
@@ -6,7 +7,7 @@ struct QuantiCastApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     @StateObject private var model = AppModel.shared
     var body: some Scene {
-        Window("QuantiCast", id: "main") { MainView().environmentObject(model) }
+        Window("QuantiCast", id: "main") { MainView().environmentObject(model).onOpenURL { _ in model.tab = .record; NSApp.activate(ignoringOtherApps: true) } }
             .windowResizability(.contentSize)
             .commands {
                 CommandGroup(replacing: .newItem) {
@@ -18,7 +19,9 @@ struct QuantiCastApp: App {
                     Divider()
                     Button("Trim a Video…") { model.chooseAndTrim() }.keyboardShortcut("t").disabled(model.phase != .idle)
                 }
+                CommandGroup(after: .appSettings) { Button("Safari Extension…") { SFSafariApplication.showPreferencesForExtension(withIdentifier: "com.quantisheet.quanticast.safari") { e in if e != nil { DispatchQueue.main.async { model.problem = .init(title: "Safari can't see the extension yet", detail: "Move QuantiCast to Applications and open it once from there. If it still doesn't show, this copy isn't signed: in Safari's Develop menu, allow unsigned extensions.", opensPrivacy: false) } } } } }
             }
+            .handlesExternalEvents(matching: ["*"])
         WindowGroup("Trim", id: "trim", for: URL.self) { $u in if let u { TrimView(url: u).environmentObject(model) } }
     }
 }

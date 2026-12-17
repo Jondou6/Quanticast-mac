@@ -1,5 +1,6 @@
-import AppKit
 import Combine
+import CoreGraphics
+import Foundation
 
 /// A picture being marked up, with undo. Knows nothing about windows.
 @MainActor
@@ -18,11 +19,13 @@ public final class Editing: ObservableObject {
     @Published private var future: [Step] = []
     private var before: Step, last = CGPoint.zero, dragging = false
 
-    public init(_ image: CGImage, changed: Bool) { base = image; self.changed = changed; before = Step(base: image, marks: []) }
+    /// `unit` is how big marks are, in pixels per point of the screen the picture came from. Left out, it follows the width.
+    public init(_ image: CGImage, changed: Bool, unit: CGFloat? = nil) { fixedUnit = unit; base = image; self.changed = changed; before = Step(base: image, marks: []) }
     public var canUndo: Bool { !past.isEmpty }
     public var canRedo: Bool { !future.isEmpty }
     /// Marks grow with the picture, so they look the same on every screen.
-    public var unit: CGFloat { max(0.8, min(3, CGFloat(base.width) / 1100)) }
+    private let fixedUnit: CGFloat?
+    public var unit: CGFloat { fixedUnit ?? max(0.8, min(3, CGFloat(base.width) / 1100)) }
     public func output() -> CGImage { let o = Markup.flatten(base, marks.filter { $0.tool != .write || !$0.text.isEmpty }); return frame ? Markup.framed(o) : o }
 
     private var now: Step { Step(base: base, marks: marks) }
