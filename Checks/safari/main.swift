@@ -19,9 +19,11 @@ func check(_ ok: Bool, _ what: String) { print(ok ? "ok    " : "FAILED", what); 
     func size(for context: WKWebExtensionContext) -> CGSize { web.bounds.size }
     func activate(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) { win.show(self); completionHandler(nil) }
 }
+/// Always counts as the front window: the engine ignores pointer movement over any other.
+final class Front: NSWindow { override var isKeyWindow: Bool { true }; override var isMainWindow: Bool { true }; override var canBecomeKey: Bool { true } }
 @MainActor final class Win: NSObject, WKWebExtensionWindow {
     let ns: NSWindow; var list: [Tab] = [], active: Tab?; var controller: WKWebExtensionController?
-    override init() { ns = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false); super.init(); ns.acceptsMouseMovedEvents = true }
+    override init() { ns = Front(contentRect: NSRect(x: 80, y: 80, width: 1000, height: 700), styleMask: [.titled], backing: .buffered, defer: false); super.init(); ns.acceptsMouseMovedEvents = true }
     func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] { list }
     func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? { active }
     func windowType(for context: WKWebExtensionContext) -> WKWebExtension.WindowType { .normal }
@@ -29,7 +31,7 @@ func check(_ ok: Bool, _ what: String) { print(ok ? "ok    " : "FAILED", what); 
     func screenFrame(for context: WKWebExtensionContext) -> CGRect { ns.screen?.frame ?? .zero }
     func focus(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(nil) }
     func add(_ w: WKWebView) -> Tab { let t = Tab(w, self); list.append(t); controller?.didOpenTab(t); show(t); return t }
-    func show(_ t: Tab) { let old = active; active = t; t.web.frame = ns.contentLayoutRect; ns.contentView = t.web; ns.makeKeyAndOrderFront(nil); ns.makeFirstResponder(t.web); if old !== t { controller?.didActivateTab(t, previousActiveTab: old) } }
+    func show(_ t: Tab) { let old = active; active = t; t.web.frame = ns.contentLayoutRect; ns.contentView = t.web; ns.makeKeyAndOrderFront(nil); ns.makeFirstResponder(t.web); NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: ns); if old !== t { controller?.didActivateTab(t, previousActiveTab: old) } }
 }
 @MainActor final class Host: NSObject, WKWebExtensionControllerDelegate {
     let win: Win; var saved: [String] = []; let place: URL
@@ -72,9 +74,7 @@ func nap(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)
         for n in 1...times { if right { site.web.rightMouseDown(with: event(.rightMouseDown, p, n)); site.web.rightMouseUp(with: event(.rightMouseUp, p, n)) } else { site.web.mouseDown(with: event(.leftMouseDown, p, n)); site.web.mouseUp(with: event(.leftMouseUp, p, n)) } }
         await nap(1.1)
     }
-    await click("h1"); await click("#go"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#ic"); await click("#nm"); _ = await js(site.web, "nm.value='PRIVATE';pw.value='hunter2'"); await click("#pw"); await click("#cb"); await click("#bare"); still = true; await click("iframe", frame: CGPoint(x: 250, y: 56)); still = false; await click("#go", times: 2); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#lnk")
-    print("   pointer seen by the page:", await js(site.web, "return window.__moves||0") ?? "?")
-    print("   frames:", await js(app.web, "const t=(await chrome.tabs.query({})).find(q=>(q.url||'').includes('8124'));if(!t)return 'no tab '+JSON.stringify(await chrome.tabs.query({}));try{return t.url+' '+JSON.stringify(await chrome.tabs.sendMessage(t.id,{ask:'frames'},{frameId:0}))}catch(e){return 'error '+e.message}") ?? "nothing")
+    await click("h1"); await click("#go"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#ic"); await click("#nm"); _ = await js(site.web, "nm.value='PRIVATE';pw.value='hunter2'"); await click("#pw"); await click("#cb"); await click("#bare"); still = true; await click("iframe", frame: CGPoint(x: 250, y: 56)); still = false; await click("#go", times: 2); print("   pointer moves seen by the page:", await js(site.web, "return window.__moves||0") ?? "?"); _ = await js(site.web, "document.body.style.background='#fff'"); await click("#lnk")
     await nap(1); win.show(app); print("   stop:", await js(app.web, "return JSON.stringify(await chrome.runtime.sendMessage({k:'stop'}))") ?? "nothing")
     let shown = await until(12) { (await js(app.web, "return document.querySelectorAll('.step').length") as? Int ?? 0) > 0 }; check(shown, "steps appear in the editor"); await nap(1)
     let t = await js(app.web, "return [...document.querySelectorAll('.step textarea')].map(x=>x.value)") as? [String] ?? []; for (i, s) in t.enumerated() { print("   \(i + 1)", s) }

@@ -34,5 +34,5 @@
   const on = [['mousemove', move], ['mousedown', down], ['change', chose], ['scroll', spoil], ['wheel', spoil], ['keydown', spoil], ['resize', spoil], ['touchstart', touch], ['touchmove', spoil]];
   for (const [t, f] of on) addEventListener(t, f, { capture: true, passive: true });
   function off() { for (const [t, f] of on) removeEventListener(t, f, { capture: true }); clearTimeout(timer); globalThis.__quanticast = false; }
-  chrome.runtime.onMessage.addListener(function h(m, from, reply) { if (m.ask === 'frames' && top) { reply({ w: innerWidth, h: innerHeight, l: [...document.querySelectorAll('iframe,frame')].map(f => { const r = f.getBoundingClientRect(); return { src: f.src, x: r.x + f.clientLeft, y: r.y + f.clientTop, w: f.clientWidth, h: f.clientHeight }; }).filter(r => r.w > 1 && r.h > 1) }); return; } if (m.off === 'guide') { off(); chrome.runtime.onMessage.removeListener(h); } });
+  chrome.runtime.onMessage.addListener(function h(m) { if (m.off === 'guide') { off(); chrome.runtime.onMessage.removeListener(h); } });
 })();
