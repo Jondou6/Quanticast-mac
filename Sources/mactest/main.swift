@@ -33,7 +33,7 @@ for t in Tool.allCases where NSImage(systemSymbolName: t.symbol, accessibilityDe
 
 MainActor.assumeIsolated {
     let e = Editing(base, changed: false)
-    func go(_ t: Tool, _ a: CGPoint, _ b: CGPoint) { e.tool = t; e.press(a); e.drag(b); e.release() }
+    @MainActor func go(_ t: Tool, _ a: CGPoint, _ b: CGPoint) { e.tool = t; e.press(a); e.drag(b); e.release() }
     go(.box, P(100, 100), P(300, 200)); check(e.marks.count == 1 && e.changed && e.canUndo, "drawing a box"); go(.box, P(10, 10), P(11, 11)); check(e.marks.count == 1, "a stray click adds nothing")
     go(.select, P(100, 150), P(150, 180)); check(e.marks[0].a == P(150, 130), "moving"); e.undo(); check(e.marks[0].a == P(100, 100), "undo a move"); e.redo(); check(e.marks[0].a == P(150, 130), "redo")
     e.tool = .write; e.press(P(400, 400)); e.type("Hi"); e.type("!"); e.backspace(); e.tool = .number; check(e.marks.last?.text == "Hi" && !e.typing, "typing")
