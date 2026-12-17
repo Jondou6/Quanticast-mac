@@ -1,6 +1,6 @@
-# QuantiCast for Mac, 0.1
+# QuantiCast for Mac, 0.2
 
-First version: recording and trimming. Needs macOS 14 or later, on Apple silicon or Intel.
+Recording and trimming, Snap (screenshots and markup) and Guide (automatic step guides). Needs macOS 14 or later, on Apple silicon or Intel.
 
 ## Build
 
@@ -14,15 +14,17 @@ To share it with other Macs it has to be signed with your Apple Developer ID and
 
 ## First start
 
-macOS asks to allow screen recording, then wants QuantiCast reopened, and asks for the microphone. Without a signing identity it can ask again after each new build.
+macOS asks to allow screen recording, then wants QuantiCast reopened, and asks for the microphone. Guide also asks for Accessibility, which lets it read button names; without it you write the step names yourself. Without a signing identity macOS can ask again after each new build.
 
 ## What is where
 
 - `Sources/CCore`: crash repair and lossless trimming, the same code as on Windows
 - `Sources/QuantiCore`: sound mixing and sync, settings, file names
-- `Sources/QuantiCast`: the Mac app (capture, window, area picker, trim)
-- `swift run coretest [recording.mp4]` checks the first two
+- `Sources/QuantiMarkup`: drawing on pictures, undo, PDF export
+- `Sources/QuantiCast`: the Mac app (capture, windows, area picker, trim, click recorder)
+- `swift run coretest [recording.mp4]` and `swift run mactest` check everything but the app itself
+- `QuantiCast --samples <folder>` saves a picture of every window, with made-up content
 
 ## Not here yet
 
-Snap, Guide, and drawing on the screen.
+Drawing on the screen while recording.
