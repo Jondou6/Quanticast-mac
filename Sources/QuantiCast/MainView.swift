@@ -31,6 +31,21 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            Picker("View", selection: $m.tab) { ForEach(AppModel.Tab.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).labelsHidden().frame(width: 260).disabled(m.guiding)
+            switch m.tab { case .record: record; case .snap: snap; case .guide: guide }
+        }
+        .padding(20).frame(width: 440).tint(Brand.red)
+        .background(LinearGradient(colors: [Brand.red.opacity(0.06), .clear], startPoint: .top, endPoint: .center).ignoresSafeArea())
+        .background(WindowFinder { m.mainWindow = $0 })
+        .task { await m.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await m.refresh() } }
+        .onChange(of: m.trimRequest) { _, u in if let u { openWindow(id: "trim", value: u); m.trimRequest = nil } }
+        .alert(m.problem?.title ?? "", isPresented: Binding(get: { m.problem != nil }, set: { if !$0 { m.problem = nil } }), presenting: m.problem) { p in
+            if p.opensPrivacy { Button("Open System Settings") { m.openPrivacy() }; Button("Not Now", role: .cancel) {} } else { Button("OK") {} }
+        } message: { Text($0.detail) }
+    }
+
+    @ViewBuilder private var record: some View {
             VStack(spacing: 4) {
                 Text(idle ? m.headline : Plan.clock(m.live.elapsed)).font(.system(size: idle ? 24 : 46, weight: .semibold)).monospacedDigit().frame(height: 54)
                 Text(m.status).font(.system(size: 13)).foregroundStyle(recording && !m.live.paused ? Brand.red : .secondary).lineLimit(1).truncationMode(.middle)
@@ -73,18 +88,34 @@ struct MainView: View {
                 Button("Save to…") { m.chooseFolder() }.disabled(!idle)
             }.buttonStyle(Pill()).font(.system(size: 12.5))
             Text("Control-Shift-R starts and stops, Control-Shift-P pauses, from any app.").font(.system(size: 11.5)).foregroundStyle(.secondary)
-        }
-        .padding(20).frame(width: 440).tint(Brand.red)
-        .background(LinearGradient(colors: [Brand.red.opacity(0.06), .clear], startPoint: .top, endPoint: .center).ignoresSafeArea())
-        .task { await m.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await m.refresh() } }
-        .onChange(of: m.trimRequest) { _, u in if let u { openWindow(id: "trim", value: u); m.trimRequest = nil } }
-        .alert(m.problem?.title ?? "", isPresented: Binding(get: { m.problem != nil }, set: { if !$0 { m.problem = nil } }), presenting: m.problem) { p in
-            if p.opensPrivacy { Button("Open System Settings") { m.openPrivacy() }; Button("Not Now", role: .cancel) {} } else { Button("OK") {} }
-        } message: { Text($0.detail) }
+    }
+    private func intro(_ symbol: String, _ title: String, _ about: String) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(Brand.red).frame(height: 56); Text(title).font(.system(size: 24, weight: .semibold))
+            Text(about).font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }.padding(.horizontal, 24)
+    }
+    @ViewBuilder private var snap: some View {
+        intro("camera.viewfinder", "Take a screenshot", "Click a window or drag over an area. Then add arrows, boxes, text and numbers, or blur anything private.")
+        Button("Take Screenshot") { m.snap() }.buttonStyle(Pill(primary: true)).font(.system(size: 15)).frame(width: 200)
+        folderRow; Text("Control-Shift-S takes one from any app.").font(.system(size: 11.5)).foregroundStyle(.secondary)
+    }
+    @ViewBuilder private var guide: some View {
+        intro("list.number", "Make a step-by-step guide", "Click through a task once. Every click becomes a numbered step with a picture, ready to edit and save as a PDF, Word file or web page. Typing is never recorded.")
+        Button(m.guiding ? "Finish Guide" : "Start Guide") { m.guideKey() }.buttonStyle(Pill(primary: true)).font(.system(size: 15)).frame(width: 200).disabled(!idle)
+        folderRow; Text("Control-Shift-G starts and finishes, from any app.").font(.system(size: 11.5)).foregroundStyle(.secondary)
+    }
+    private var folderRow: some View {
+        HStack(spacing: 8) { Button("Open folder") { m.openFolder() }; Button("Save to…") { m.chooseFolder() }.disabled(!idle) }.buttonStyle(Pill()).font(.system(size: 12.5)).frame(width: 240)
     }
 
     private func card<C: View>(@ViewBuilder _ c: () -> C) -> some View { VStack(spacing: 0, content: c).padding(.horizontal, 14).background(RoundedRectangle(cornerRadius: 16).fill(Brand.card)) }
     private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 8) { Text(t).fixedSize(); Spacer(minLength: 8); c() }.labelsHidden().font(.system(size: 13)).frame(height: 38) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(t, isOn: b).toggleStyle(.switch).tint(.green).disabled(!idle) }
+}
+
+struct WindowFinder: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView { let v = NSView(); DispatchQueue.main.async { found(v.window) }; return v }
+    func updateNSView(_ v: NSView, context: Context) {}
 }

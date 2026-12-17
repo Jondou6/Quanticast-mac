@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: bash build.command
@@ -16,6 +16,7 @@ jobs:
           lipo -archs $APP/Contents/MacOS/QuantiCast
           codesign --verify --strict --verbose=2 $APP
           hdiutil verify -quiet dist/QuantiCast.dmg && echo "dmg ok"
+          $APP/Contents/MacOS/QuantiCast --samples "$PWD/pictures"
           open $APP; sleep 8
           pgrep -x QuantiCast || { echo "QuantiCast is not running"; cat ~/Library/Logs/DiagnosticReports/QuantiCast* 2>/dev/null | head -80; exit 1; }
           screencapture -x screen.png || echo "no screenshot"
@@ -29,3 +30,4 @@ jobs:
             dist/QuantiCast.dmg
             build.log
             screen.png
+            pictures

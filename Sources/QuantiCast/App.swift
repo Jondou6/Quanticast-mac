@@ -13,6 +13,9 @@ struct QuantiCastApp: App {
                     Button(model.phase == .idle ? "Start Recording" : "Stop Recording") { model.toggle() }.keyboardShortcut("r")
                     Button(model.live.paused ? "Resume" : "Pause") { model.pause() }.keyboardShortcut("p").disabled(model.phase != .recording)
                     Divider()
+                    Button("Take a Screenshot") { model.snap() }.keyboardShortcut("s", modifiers: [.command, .shift])
+                    Button(model.guiding ? "Finish the Guide" : "Start a Guide") { model.guideKey() }.keyboardShortcut("g", modifiers: [.command, .shift]).disabled(model.phase != .idle)
+                    Divider()
                     Button("Trim a Video…") { model.chooseAndTrim() }.keyboardShortcut("t").disabled(model.phase != .idle)
                 }
             }
@@ -21,9 +24,12 @@ struct QuantiCastApp: App {
 }
 
 final class Delegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { AppModel.shared.phase == .idle }
+    func applicationDidFinishLaunching(_ n: Notification) { if let i = CommandLine.arguments.firstIndex(of: "--samples"), CommandLine.arguments.count > i + 1 { Samples.make(URL(fileURLWithPath: CommandLine.arguments[i + 1])) } }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { AppModel.shared.phase == .idle && !AppModel.shared.guiding }
     /// Quitting while recording saves first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if AppModel.shared.guiding { AppModel.shared.finishGuide(); return .terminateCancel } // show what was captured instead of losing it
+        guard Document.closeAll() else { return .terminateCancel }
         guard AppModel.shared.phase != .idle else { return .terminateNow }
         Task { @MainActor in await AppModel.shared.stop(); NSApp.reply(toApplicationShouldTerminate: true) }
         return .terminateLater

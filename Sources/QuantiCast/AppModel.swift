@@ -32,7 +32,8 @@ final class AppModel: ObservableObject {
         mode = m; settings = AppModel.load(m); micID = UserDefaults.standard.string(forKey: "Microphone") ?? ""
         folder = UserDefaults.standard.string(forKey: "Folder").map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiCast")
         recorder.onStopped = { [weak self] e in Task { @MainActor in await self?.stop(); self?.problem = .init(title: e.title, detail: e.detail, opensPrivacy: false) } }
-        keys = HotKeys(record: { [weak self] in self?.toggle() }, pause: { [weak self] in self?.pause() })
+        keys = HotKeys([("R", { [weak self] in self?.toggle() }), ("P", { [weak self] in self?.pause() }), ("S", { [weak self] in self?.snap() }), ("G", { [weak self] in self?.guideKey() })])
+        guide.onStopped = { [weak self] in self?.finishGuide() }
         recover()
     }
 
@@ -85,7 +86,7 @@ final class AppModel: ObservableObject {
 
     func toggle() {
         switch phase {
-        case .idle: counting = Task { await start() }
+        case .idle: if guiding { return }; counting = Task { await start() }
         case .counting: counting?.cancel(); Countdown.hide(); phase = .idle
         case .recording: Task { await stop() }
         case .starting, .saving: break
@@ -93,10 +94,48 @@ final class AppModel: ObservableObject {
     }
     func pause() { guard phase == .recording else { return }; recorder.setPaused(!live.paused); live = recorder.state() }
 
-    private func start() async {
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            problem = .init(title: "Allow QuantiCast to record the screen", detail: "In System Settings, turn on QuantiCast under Screen & System Audio Recording. macOS then asks you to quit and reopen QuantiCast.", opensPrivacy: true); return
+    private func mayCapture() -> Bool {
+        if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() { return true }
+        problem = .init(title: "Allow QuantiCast to record the screen", detail: "In System Settings, turn on QuantiCast under Screen & System Audio Recording. macOS then asks you to quit and reopen QuantiCast.", opensPrivacy: true); return false
+    }
+
+    // MARK: Snap and Guide
+
+    enum Tab: String, CaseIterable { case record = "Record", snap = "Snap", guide = "Guide" }
+    @Published var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "Tab") ?? "") ?? .record { didSet { defaults.set(tab.rawValue, forKey: "Tab") } }
+    let guide = GuideRecorder()
+    @Published private(set) var guiding = false
+    private var guideBusy = false
+
+    func snap() {
+        guard mayCapture(), case let p = phase, p == .idle || p == .recording else { return }
+        Task { do { if let i = try await Snap.take() { SnapEditor.open(i, folder: folder) } } catch { let e = Recorder.explain(error); problem = .init(title: "No screenshot was taken", detail: e.detail, opensPrivacy: false) } }
+    }
+    weak var mainWindow: NSWindow?
+    func guideKey() { if guiding { finishGuide() } else { startGuide() } }
+    func startGuide() {
+        guard phase == .idle, !guiding, !guideBusy, mayCapture() else { return }
+        if !AXIsProcessTrusted() {
+            let a = NSAlert(); a.messageText = "Let QuantiCast read button names?"; a.informativeText = "With the Accessibility permission, steps say what was clicked, such as Click the “Save” button. Without it every click still gets a picture, and you write the words.\n\nTyping is never recorded."
+            a.addButton(withTitle: "Open System Settings"); a.addButton(withTitle: "Continue Without"); a.addButton(withTitle: "Cancel"); NSApp.activate(ignoringOtherApps: true)
+            switch a.runModal() { case .alertFirstButtonReturn: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary); return; case .alertSecondButtonReturn: break; default: return }
         }
+        guideBusy = true
+        Task {
+            do { try await guide.start(); guiding = true; GuideBar.show(guide) { [weak self] in self?.finishGuide() }; mainWindow?.miniaturize(nil) } catch { let e = Recorder.explain(error); problem = .init(title: "The guide couldn't start", detail: e.detail, opensPrivacy: false) }
+            guideBusy = false
+        }
+    }
+    func finishGuide() {
+        guard guiding, !guideBusy else { return }; guideBusy = true; GuideBar.hide()
+        Task {
+            let s = await guide.finish(); guiding = false; guideBusy = false; mainWindow?.deminiaturize(nil)
+            if s.isEmpty { NSApp.activate(ignoringOtherApps: true); problem = .init(title: "No steps were captured", detail: "Start a guide, then click through the task in another app.", opensPrivacy: false) } else { GuideDoc.open(s, folder: folder) }
+        }
+    }
+
+    private func start() async {
+        guard mayCapture() else { return }
         phase = .starting
         do {
             if settings.mic, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
@@ -126,7 +165,7 @@ final class AppModel: ObservableObject {
 
     private func target() async throws -> Target? {
         let s = settings.source
-        if s == "area" { return await AreaPicker.pick() }
+        if s == "area" { return await AreaPicker.pick().map { .area($0.0, $0.1) } }
         if s.hasPrefix("app:") {
             guard let w = Sources.window(String(s.dropFirst(4))), let d = Sources.display(containing: w.frame) else { throw RecorderError(title: "That app isn't open", detail: "Open it first, or choose something else to record.") }
             return .window(w, on: d)
@@ -148,8 +187,9 @@ final class AppModel: ObservableObject {
     private func describe(_ u: URL) -> String { "\(u.lastPathComponent) (\(ByteCountFormatter.string(fromByteCount: Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file)))" }
 
     func play() { if let u = last { NSWorkspace.shared.open(u) } }
+    func openFolder() { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); NSWorkspace.shared.open(folder) }
     func reveal() {
-        if let u = last, FileManager.default.fileExists(atPath: u.path) { NSWorkspace.shared.activateFileViewerSelecting([u]) } else { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); NSWorkspace.shared.open(folder) }
+        if let u = last, FileManager.default.fileExists(atPath: u.path) { NSWorkspace.shared.activateFileViewerSelecting([u]) } else { openFolder() }
     }
     func chooseFolder() {
         let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.directoryURL = folder; p.prompt = "Save Here"

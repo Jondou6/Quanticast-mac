@@ -9,7 +9,9 @@ var targets: [Target] = [
 ]
 #if os(macOS)
 products.append(.executable(name: "QuantiCast", targets: ["QuantiCast"]))
-targets.append(.executableTarget(name: "QuantiCast", dependencies: ["QuantiCore"]))
+targets.append(.target(name: "QuantiMarkup", dependencies: ["QuantiCore"]))
+targets.append(.executableTarget(name: "mactest", dependencies: ["QuantiMarkup"]))
+targets.append(.executableTarget(name: "QuantiCast", dependencies: ["QuantiCore", "QuantiMarkup"]))
 #endif
 
 let package = Package(name: "QuantiCast", platforms: [.macOS(.v14)], products: products, targets: targets, cxxLanguageStandard: .cxx17)

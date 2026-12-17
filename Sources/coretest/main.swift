@@ -28,6 +28,17 @@ check(Plan.clock(3725) == "01:02:05", "clock")
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("qctest-\(UUID().uuidString)")
 let (u1, _) = try Files.create(in: dir, name: "Meeting", ext: "mp4"), (u2, _) = try Files.create(in: dir, name: "Meeting", ext: "mp4"); check(u1 != u2 && u2.lastPathComponent == "Meeting (2).mp4", "names never collide")
 for m in Mode.allCases { let s = ModeSettings.standard(m); check(try JSONDecoder().decode(ModeSettings.self, from: JSONEncoder().encode(s)) == s, "\(m.rawValue) settings are kept") }
+check(Wording.sentence("the “Save” button", right: false, app: "Excel") == "In Excel, click the “Save” button" && Wording.sentence(nil, right: true, app: nil) == "Right-click the spot marked in the picture", "step wording")
+check(Wording.doubled("Click “A, click B”") == "Double-click “A, click B”" && Wording.doubled("In Finder, click “x”") == "In Finder, double-click “x”" && Wording.doubled("Right-click “x”") == "Right-click “x”", "double-clicks")
+check(Wording.clean("  a\n\tb\u{a0} c ", 40) == "a b c" && Wording.clean(String(repeating: "x", count: 99), 70).count == 70, "names tidied")
+check(GuideExport.fileName("Q3: a/b?.") == "Q3 a b" && GuideExport.fileName("??") == "Guide", "guide file names")
+do {
+    let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+    let g = [GuideStep(text: "Click the “A & <B>” button", png: png, width: 1600, height: 900), GuideStep(text: Wording.sentence(nil, right: false, app: nil), png: png, width: 300, height: 1200)]
+    check(!g[0].nameless && g[1].nameless, "steps without a name are flagged")
+    let w = try Files.write(GuideExport.docx("R&D \"guide\"", g), in: dir, name: "Guide", ext: "docx"), h = try Files.write(GuideExport.html("R&D", g), in: dir, name: "Guide", ext: "html"), p = String(decoding: try Data(contentsOf: h), as: UTF8.self)
+    check(p.contains("A &amp; &lt;B&gt;") && p.contains("2 steps") && !p.contains("<B>"), "web page"); check(try Data(contentsOf: w).prefix(2) == Data("PK".utf8), "Word file"); print("       ", w.path)
+}
 if CommandLine.arguments.count > 1 {
     let src = URL(fileURLWithPath: CommandLine.arguments[1]), all = try Data(contentsOf: src)
     for (n, part) in [("whole", 1.0), ("cut off at 60%", 0.6)] {

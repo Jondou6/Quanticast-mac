@@ -46,12 +46,18 @@ public enum Files {
         }
         throw NSError(domain: NSPOSIXErrorDomain, code: Int(EEXIST))
     }
+    /// Writes a new file, or nothing at all.
+    public static func write(_ d: Data, in folder: URL, name: String, ext: String) throws -> URL {
+        let (u, f) = try create(in: folder, name: name, ext: ext)
+        do { try f.write(contentsOf: d); try f.close(); return u } catch { try? FileManager.default.removeItem(at: u); throw error }
+    }
     /// A name that isn't taken, for a copy next to the original.
     public static func free(beside u: URL, suffix: String) -> URL {
         let base = u.deletingPathExtension().lastPathComponent + suffix, dir = u.deletingLastPathComponent(); var i = 1
         while true { let v = dir.appendingPathComponent(i == 1 ? "\(base).mp4" : "\(base) (\(i)).mp4"); if !FileManager.default.fileExists(atPath: v.path) { return v }; i += 1 }
     }
-    public static func stamp(_ mode: Mode, _ d: Date = Date()) -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH-mm-ss"; return "\(mode.rawValue) \(f.string(from: d))"
+    public static func stamp(_ mode: Mode, _ d: Date = Date()) -> String { stamp(mode.rawValue, d) }
+    public static func stamp(_ what: String, _ d: Date = Date()) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH-mm-ss"; return "\(what) \(f.string(from: d))"
     }
 }
