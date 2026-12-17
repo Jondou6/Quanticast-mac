@@ -6,13 +6,18 @@ import QuantiCore
 
 var bad = 0
 func check(_ ok: Bool, _ what: String) { print(ok ? "ok    " : "FAILED", what); if !ok { bad += 1 } }
-func px(_ i: CGImage, _ x: Int, _ y: Int) -> (Int, Int, Int) {
-    let r = NSBitmapImageRep(cgImage: i.cropping(to: CGRect(x: x, y: y, width: 1, height: 1))!).colorAt(x: 0, y: 0)!.usingColorSpace(.sRGB)!
-    return (Int((r.redComponent * 255).rounded()), Int((r.greenComponent * 255).rounded()), Int((r.blueComponent * 255).rounded()))
+var lastImage: CGImage?, lastBytes: [UInt8] = []
+func px(_ i: CGImage, _ x: Int, _ y: Int) -> (Int, Int, Int) { // read through a layout we choose
+    if i !== lastImage {
+        lastBytes = [UInt8](repeating: 0, count: i.width * i.height * 4); lastImage = i
+        lastBytes.withUnsafeMutableBytes { let c = CGContext(data: $0.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: i.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!; c.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)) }
+    }
+    let k = (y * i.width + x) * 4; return (Int(lastBytes[k]), Int(lastBytes[k + 1]), Int(lastBytes[k + 2]))
 }
 func near(_ a: (Int, Int, Int), _ b: (Int, Int, Int), _ by: Int = 6) -> Bool { abs(a.0 - b.0) <= by && abs(a.1 - b.1) <= by && abs(a.2 - b.2) <= by }
 func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-func differs(_ a: CGImage, _ b: CGImage, _ r: CGRect) -> Int { var n = 0; for y in stride(from: Int(r.minY), to: Int(r.maxY), by: 2) { for x in stride(from: Int(r.minX), to: Int(r.maxX), by: 2) where !near(px(a, x, y), px(b, x, y), 12) { n += 1 } }; return n }
+func all(_ a: CGImage, _ r: CGRect) -> [(Int, Int, Int)] { var v: [(Int, Int, Int)] = []; for y in stride(from: Int(r.minY), to: Int(r.maxY), by: 2) { for x in stride(from: Int(r.minX), to: Int(r.maxX), by: 2) { v.append(px(a, x, y)) } }; return v }
+func differs(_ a: CGImage, _ b: CGImage, _ r: CGRect) -> Int { zip(all(a, r), all(b, r)).filter { !near($0, $1, 12) }.count }
 
 // Top half green, bottom half blue, and a patch of one-pixel black and white stripes standing in for private text.
 let base = Markup.make(1100, 700) { c in
@@ -20,12 +25,12 @@ let base = Markup.make(1100, 700) { c in
     for x in 0..<150 { c.setFillColor(CGColor(gray: x % 2 == 0 ? 0 : 1, alpha: 1)); c.fill(CGRect(x: 600 + x, y: 500, width: 1, height: 90)) }
 }!
 let green = (0, 153, 51), blue = (0, 51, 204), red = (255, 59, 48)
-check(near(px(base, 5, 5), green) && near(px(base, 5, 690), blue), "pictures are the right way up")
+check(near(px(base, 5, 5), green) && near(px(base, 5, 690), blue), "pictures are the right way up: \(px(base, 5, 5)) over \(px(base, 5, 690))")
 let f = Markup.flatten(base, [Mark(.box, P(100, 100), P(300, 200)), Mark(.arrow, P(400, 100), P(600, 100)), Mark(.mark, P(700, 100), P(800, 150), color: 2), Mark(.number, P(900, 100), P(900, 100), n: 3), Mark(.blur, P(590, 490), P(760, 600)), Mark(.write, P(100, 400), P(100, 400), text: "Hello\nthere")])
 check(near(px(f, 5, 5), green) && near(px(f, 5, 690), blue), "still the right way up after markup")
 check(near(px(f, 100, 150), red) && near(px(f, 200, 150), green), "box"); check(near(px(f, 590, 100), red) && near(px(f, 450, 100), red), "arrow points at its end"); check(!near(px(f, 750, 125), green) && !near(px(f, 750, 125), (255, 204, 0)), "highlight lets the picture through"); check(near(px(f, 888, 100), red), "number")
 check(differs(base, f, CGRect(x: 100, y: 400, width: 70, height: 60)) > 60, "text, on two lines: \(differs(base, f, CGRect(x: 100, y: 400, width: 70, height: 27))) and \(differs(base, f, CGRect(x: 100, y: 430, width: 70, height: 27)))")
-let stripes = (620..<640).map { px(f, $0, 545).0 }; check(stripes.max()! - stripes.min()! < 40, "blur leaves nothing of the stripes (\(stripes.min()!) to \(stripes.max()!))"); check(near(px(f, 580, 545), blue), "blur stays inside its box")
+let stripes = (605..<745).map { px(f, $0, 545).0 }, steps1 = zip(stripes, stripes.dropFirst()).filter { $0 != $1 }.count; check(steps1 <= 5, "blur leaves nothing of the stripes (\(steps1) changes over 140 stripes)"); check(near(px(f, 580, 545), blue), "blur stays inside its box")
 let fr = Markup.framed(f), m = Int(Markup.margin(1100)); check(fr.width == 1100 + 2 * m && near(px(fr, 1, 1), (255, 255, 255)) && near(px(fr, m + 30, m + 30), green) && px(fr, m - 3, 300).0 < 250, "shadow border")
 let data = Markup.png(f)!; check(Markup.image(data).map { $0.width == 1100 && near(px($0, 100, 150), red) } == true, "PNG")
 let ck = Markup.click(base, at: P(200, 100), unit: 2); check(!near(px(ck, 248, 100), green) && near(px(ck, 320, 100), green), "click ring")
@@ -49,8 +54,8 @@ MainActor.assumeIsolated {
 let tall = Markup.png(Markup.make(700, 1600) { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 700, height: 1600)) }!)!
 var steps = (1...5).map { GuideStep(text: "In Excel, click the “Save \($0)” button", png: data, width: 1100, height: 700) }
 steps.append(GuideStep(text: String(repeating: "A long description that wraps. ", count: 12), png: tall, width: 700, height: 1600))
-let pdf = GuidePDF.make("Saving a budget", steps), doc = pdf.flatMap { PDFDocument(data: $0) }, all = doc?.string ?? ""
-check(doc?.pageCount == 3, "PDF: \(doc?.pageCount ?? 0) pages for 6 steps"); check(all.contains("Saving a budget") && all.contains("“Save 5” button") && all.contains("6 steps"), "PDF text can be searched"); check((pdf?.count ?? .max) < 1_500_000, "PDF size \((pdf?.count ?? 0) / 1024) KB")
+let pdf = GuidePDF.make("Saving a budget", steps), doc = pdf.flatMap { PDFDocument(data: $0) }, words = doc?.string ?? ""
+check(doc?.pageCount == 3, "PDF: \(doc?.pageCount ?? 0) pages for 6 steps"); check(words.contains("Saving a budget") && words.contains("“Save 5” button") && words.contains("6 steps"), "PDF text can be searched"); check((pdf?.count ?? .max) < 1_500_000, "PDF size \((pdf?.count ?? 0) / 1024) KB")
 if let p = doc?.page(at: 0) { // the first picture's top left is green and it isn't upside down
     let im = p.thumbnail(of: CGSize(width: 612, height: 792), for: .mediaBox), r = NSBitmapImageRep(data: im.tiffRepresentation!)!, k = CGFloat(r.pixelsWide) / 612
     var seen: [String] = []; for y in stride(from: 100, to: 420, by: 4) { let c = r.colorAt(x: Int(70 * k), y: Int(CGFloat(y) * k))!.usingColorSpace(.sRGB)!; let s = c.greenComponent > c.blueComponent + 0.15 ? "green" : c.blueComponent > c.greenComponent + 0.25 ? "blue" : ""; if !s.isEmpty && seen.last != s { seen.append(s) } }
