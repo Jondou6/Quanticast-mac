@@ -13,7 +13,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var live = Recorder.State()
     @Published private(set) var sources: [Sources.Item] = [.init(id: "display:0", name: "Whole screen")]
     @Published private(set) var mics: [AVCaptureDevice] = []
-    @Published private(set) var headline = "Ready to record", note = "Choose what to record, then press Record."
+    @Published private(set) var headline = "Ready to record"
+    @Published private(set) var note = "Choose what to record, then press Record."
     @Published private(set) var last: URL?
     @Published var problem: Problem?
     @Published var mode: Mode { didSet { defaults.set(mode.rawValue, forKey: "Mode"); settings = AppModel.load(mode) } }

@@ -6,7 +6,14 @@ import SwiftUI
 struct TrimView: View {
     let url: URL
     @EnvironmentObject private var model: AppModel
-    @State private var movie: Movie?, player = AVPlayer(), a = 0.0, b = 0.0, note = "Saves a copy. The original isn't changed.", saving = false, unreadable = false, saved: URL?
+    @State private var movie: Movie?
+    @State private var player = AVPlayer()
+    @State private var a = 0.0
+    @State private var b = 0.0
+    @State private var note = "Saves a copy. The original isn't changed."
+    @State private var saving = false
+    @State private var unreadable = false
+    @State private var saved: URL?
     private var length: Double { movie?.length ?? 0 }
 
     var body: some View {
