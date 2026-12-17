@@ -66,7 +66,7 @@ public enum Markup {
     private static func blur(_ m: Mark, _ base: CGImage, _ c: CGContext) {
         let r = m.rect.integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height)); guard r.width >= 1, r.height >= 1, let part = base.cropping(to: r) else { return }
         let block = max(14 * m.unit, min(r.width, r.height) / 3), nx = max(1, Int(r.width / block)), ny = max(1, Int(r.height / block))
-        guard let tiny = make(nx, ny, { place(part, CGRect(x: 0, y: 0, width: nx, height: ny), $0) }) else { c.setFillColor(.black); c.fill(r); return }
+        guard let tiny = make(nx, ny, { place(part, CGRect(x: 0, y: 0, width: nx, height: ny), $0) }) else { c.setFillColor(CGColor(gray: 0, alpha: 1)); c.fill(r); return }
         c.saveGState(); c.interpolationQuality = .none; place(tiny, r, c); c.restoreGState()
     }
 
@@ -94,7 +94,7 @@ public enum Markup {
     public static func margin(_ w: Int) -> CGFloat { CGFloat(max(24, min(64, w / 24))) }
     public static func paintFramed(_ i: CGImage, _ c: CGContext, scale: CGFloat = 1) {
         let m = margin(i.width), r = CGRect(x: m, y: m, width: CGFloat(i.width), height: CGFloat(i.height)), p = CGPath(roundedRect: r, cornerWidth: min(10, r.width / 2), cornerHeight: min(10, r.height / 2), transform: nil)
-        c.setFillColor(.white); c.fill(r.insetBy(dx: -m, dy: -m)); c.saveGState(); c.setShadow(offset: .zero, blur: m * 0.6 * scale, color: CGColor(gray: 0, alpha: 0.4)); c.addPath(p); c.setFillColor(.white); c.fillPath(); c.restoreGState()
+        c.setFillColor(CGColor(gray: 1, alpha: 1)); c.fill(r.insetBy(dx: -m, dy: -m)); c.saveGState(); c.setShadow(offset: .zero, blur: m * 0.6 * scale, color: CGColor(gray: 0, alpha: 0.4)); c.addPath(p); c.setFillColor(CGColor(gray: 1, alpha: 1)); c.fillPath(); c.restoreGState()
         c.saveGState(); c.addPath(p); c.clip(); place(i, r, c); c.restoreGState(); c.addPath(p); c.setStrokeColor(CGColor(gray: 0, alpha: 0.15)); c.setLineWidth(1); c.strokePath()
     }
     public static func framed(_ i: CGImage) -> CGImage { let m = Int(margin(i.width)); return make(i.width + 2 * m, i.height + 2 * m) { paintFramed(i, $0) } ?? i }
