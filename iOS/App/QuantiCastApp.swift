@@ -44,7 +44,15 @@ final class Store: ObservableObject {
     enum Tab { case record, snap, guide }
     struct Recording: Identifiable, Hashable { var id: URL { url }; let url: URL, seconds: Double, bytes: Int64, at: Date; var name: String { url.deletingPathExtension().lastPathComponent } }
     struct Sharing: Identifiable { let id = UUID(); let items: [Any] }
-    struct Step: Identifiable, Codable { var id = UUID(), text = "", png: Data, width: Int, height: Int, x: Double? = nil, y: Double? = nil }
+    struct Step: Identifiable, Codable {
+        var id = UUID()
+        var text = ""
+        var png: Data
+        var width: Int
+        var height: Int
+        var x: Double?
+        var y: Double?
+    }
 
     @Published var tab = Tab.record
     @Published private(set) var recordings: [Recording] = []
