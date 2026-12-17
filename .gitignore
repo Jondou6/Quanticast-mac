@@ -2,3 +2,8 @@
 dist/
 build.log
 .DS_Store
+iOS/QuantiCast.xcodeproj/
+iOS/*/Info.plist
+iOS/*/*.entitlements
+iOS/*.log
+iOS/pictures/

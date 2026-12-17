@@ -70,8 +70,8 @@ do {
         let a = AVURLAsset(url: u), s = DispatchSemaphore(value: 0); var r = (0.0, CGSize.zero, CGAffineTransform.identity, 0, [Float]())
         Task { do {
             let v = try await a.loadTracks(withMediaType: .video).first, au = try await a.loadTracks(withMediaType: .audio); r.0 = try await a.load(.duration).seconds; r.3 = au.count; if let v { (r.1, r.2) = try await v.load(.naturalSize, .preferredTransform) }
-            if let t = au.first { let rd = try AVAssetReader(asset: a), o = AVAssetReaderTrackOutput(track: t, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); rd.add(o); rd.startReading()
-                while let b = o.copyNextSampleBuffer() { try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { r.4 += UnsafeBufferPointer(start: p, count: b.numSamples) } } } }
+            if let t = au.first { let rd = try AVAssetReader(asset: a), o = AVAssetReaderTrackOutput(track: t, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); rd.add(o); rd.startReading()
+                while let b = o.copyNextSampleBuffer() { try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { for i in 0..<b.numSamples { r.4.append(p[i * 2]) } } } } }
         } catch { print("   ", error) }; s.signal() }
         s.wait(); return r
     }

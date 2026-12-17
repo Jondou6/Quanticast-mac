@@ -1,0 +1,18 @@
+# Builds the iPhone and iPad app for Apple's simulator and walks through it, on one of GitHub's Macs.
+name: iPhone and iPad check
+on:
+  push:
+    branches: [try-ios]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash iOS/check.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: QuantiCast-iOS-pictures, path: iOS/pictures }
