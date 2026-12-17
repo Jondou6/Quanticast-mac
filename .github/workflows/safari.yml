@@ -1,0 +1,15 @@
+# Tests the Safari extension in Apple's web engine on one of GitHub's Macs.
+name: Safari check
+on:
+  push:
+    branches: [safari]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sw_vers; xcodebuild -version; bash Checks/safari/run.sh

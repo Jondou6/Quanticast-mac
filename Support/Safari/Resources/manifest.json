@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "QuantiCast",
+  "version": "1.0.0",
+  "description": "Record your screen, take and mark up screenshots, and turn clicks into step-by-step guides. Nothing is uploaded.",
+  "icons": {
+    "48": "icons/48.png",
+    "128": "icons/128.png",
+    "512": "icons/512.png"
+  },
+  "action": {
+    "default_title": "QuantiCast",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "nativeMessaging"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "snap": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Take a screenshot of this page"
+    },
+    "guide": {
+      "suggested_key": {
+        "default": "Alt+Shift+G"
+      },
+      "description": "Start or finish a guide"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob: mediastream:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'"
+  },
+  "browser_specific_settings": {
+    "safari": {
+      "strict_min_version": "17.5"
+    }
+  }
+}

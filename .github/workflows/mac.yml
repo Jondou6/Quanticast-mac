@@ -1,6 +1,9 @@
 # Builds the app on one of GitHub's Macs after each upload, or by hand from the Actions tab.
 name: Mac build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
