@@ -50,7 +50,7 @@ func nap(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)
 
 @MainActor func run() async throws {
     guard CommandLine.arguments.count > 1 else { print("give the extension's folder"); exit(2) }
-    let x = try await WKWebExtension(resourceBaseURL: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)); for e in x.errors { print("   manifest:", e.localizedDescription) }
+    let x = try await WKWebExtension(resourceBaseURL: URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).absoluteURL); for e in x.errors { print("   manifest:", e.localizedDescription) }
     check(x.manifestVersion == 3 && x.displayName == "QuantiCast", "manifest reads"); check(x.hasBackgroundContent && !x.optionalPermissionMatchPatterns.isEmpty, "background and optional site access")
     let ctl = WKWebExtensionController(configuration: .nonPersistent()), win = Win(), host = Host(win), c = WKWebExtensionContext(for: x); ctl.delegate = host; win.controller = ctl
     for p in x.requestedPermissions { c.setPermissionStatus(.grantedExplicitly, for: p) }; for p in x.optionalPermissionMatchPatterns { c.setPermissionStatus(.grantedExplicitly, for: p) }
