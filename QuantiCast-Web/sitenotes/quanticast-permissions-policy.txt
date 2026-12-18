@@ -1,0 +1,1 @@
+display-capture=(self), microphone=(self), clipboard-write=(self)

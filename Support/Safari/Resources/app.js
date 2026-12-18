@@ -17,6 +17,7 @@ async function save(blob, name, kind) {
     try { const id = crypto.randomUUID(), size = 600000; let r; for (let a = 0, n = 0; a < blob.size || !n; a += size, n++) { r = await chrome.runtime.sendNativeMessage('com.quantisheet.quanticast', { k: 'save', id, name, last: a + size >= blob.size, data: b64(new Uint8Array(await blob.slice(a, a + size).arrayBuffer())) }); if (!r?.ok) throw new Error(r?.error || 'no answer'); } say(TOUCH ? `Saved in the QuantiCast app as ${r.name}` : `Saved in Downloads as ${r.name}`); return true; } catch (e) { say('That file couldn\'t be saved: ' + e.message); return false; }
   }
   if (window.showSaveFilePicker) try { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: kind, accept: { [blob.type.split(';')[0]]: ['.' + name.split('.').pop()] } }] }), w = await h.createWritable(); await w.write(blob); await w.close(); return true; } catch (e) { if (e.name === 'AbortError') return false; if (e.name !== 'SecurityError' && e.name !== 'NotAllowedError') { say('That file couldn\'t be saved: ' + e.message); return false; } }
+  if (PHONE) try { const f = new File([blob], name, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); return true; } } catch (e) { if (e.name === 'AbortError') return false; } // a phone has no folder to pick: Share offers Save to Files
   const u = URL.createObjectURL(blob); el('a', { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); return true;
 }
 
@@ -24,7 +25,8 @@ async function save(blob, name, kind) {
 let tab = 'record', busy = () => false;
 function show(t) { tab = t; for (const b of all('#tabs button')) { b.setAttribute('aria-pressed', b.dataset.t === t); } for (const s of ['record', 'snap', 'guide']) $(s).hidden = s !== t; mem.set('tab', { t }); }
 for (const b of all('#tabs button')) b.onclick = () => show(b.dataset.t);
-const able = !!(md && md.getDisplayMedia && window.MediaRecorder);
+const PHONE = !SAFARI && (!!navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); // the web page on a phone or tablet
+const able = !PHONE && !!(md && md.getDisplayMedia && window.MediaRecorder); // a phone can't keep a long recording, even where its browser could make one
 
 // ---- storage: every two seconds of a recording goes into the browser's own database, so a crash loses almost nothing
 const db = new Promise((ok, no) => { const r = indexedDB.open('quanticast', 2); r.onupgradeneeded = () => { for (const [n, k] of [['recs', 'id'], ['parts', ['id', 'n']], ['steps', 'id'], ['shots', 'id']]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: k }); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); db.catch(() => { });
@@ -289,4 +291,5 @@ if (SAFARI) { // recording belongs to the app this came with
 load(mode); phase('idle'); show(['record', 'snap', 'guide'].includes(mem.get('tab', {}).t) ? mem.get('tab', {}).t : 'record'); mics(); library(); }
 if (EXT) { if (SAFARI) show('guide'); const h = location.hash.slice(1); if (['record', 'snap', 'guide'].includes(h)) show(h); gstate(); shots(); }
 if (!able && !SAFARI) { $('status').textContent = 'This browser can\'t record the screen. Open this page in Safari on a computer.'; $('shoot').disabled = $('gbegin').disabled = true; $('tips').hidden = true; }
+if (PHONE) { document.querySelector('main').prepend(el('div', { className: 'note', id: 'phone', role: 'note' }, el('span', {}, el('b', { textContent: 'QuantiCast records on a computer. ' }), 'Phones and tablets can\'t record their screen from a web page, and long recordings are too big to keep on a phone. Open quantisheet.com/quanticast in Safari on a Windows or Mac computer, or use the QuantiCast app for Windows or Mac. Here you can still mark up a picture you open or paste, and save it with Share.'))); $('tips').hidden = true; }
 }
