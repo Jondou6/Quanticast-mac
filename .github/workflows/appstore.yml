@@ -10,6 +10,10 @@ on:
         description: 'Submit to App Review after filling in the listing'
         type: boolean
         default: true
+      reuse:
+        description: 'Use the screenshots already on this branch (from an earlier run) instead of making new ones'
+        type: boolean
+        default: false
   push:
     # Claude's working branch: changing .github/run/appstore there starts a run ("submit" in the file submits).
     branches: [claude/project-thread-wa1xbb]
@@ -26,6 +30,7 @@ jobs:
       - name: Make the screenshots ("reuse" in .github/run/appstore keeps the ones already here)
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ] && grep -qi reuse .github/run/appstore && ls iOS/AppStore/screens/iphone/*.png >/dev/null 2>&1; then echo "reusing screenshots"; exit 0; fi
+          if [ "${{ inputs.reuse }}" = true ] && [ "$(ls iOS/AppStore/screens/iphone/*.png | wc -l)" -ge 4 ] && [ "$(ls iOS/AppStore/screens/ipad/*.png | wc -l)" -ge 4 ]; then echo "reusing the screenshots on this branch"; exit 0; fi
           bash iOS/AppStore/shots.sh
       - uses: actions/upload-artifact@v4
         with: { name: QuantiCast-App-Store-screenshots, path: iOS/AppStore/screens }

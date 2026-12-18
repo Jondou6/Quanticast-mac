@@ -76,7 +76,8 @@ final class Store: ObservableObject {
     private let draft = URL.applicationSupportDirectory.appendingPathComponent("guide.json"), shared = UserDefaults(suiteName: "group.com.quantisheet.quanticast")
 
     private init() {
-        base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") ?? .documentsDirectory
+        // Without the app group (an unsigned simulator build) use a folder of the app's own that is not the Documents one, so `videos` and `library` stay apart.
+        base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") ?? URL.applicationSupportDirectory.appendingPathComponent("Shared", isDirectory: true)
         for d in [videos, library, fromSafari, URL.applicationSupportDirectory] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
         if let d = try? Data(contentsOf: draft), let g = try? JSONDecoder().decode(Draft.self, from: d) { title = g.title; steps = g.steps; touched = false }
         NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in try? await Task.sleep(nanoseconds: 1_500_000_000); self?.refresh() } }
