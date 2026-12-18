@@ -46,6 +46,16 @@ jobs:
           done
           exit $miss
 
+      - name: Check what the API key can do
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          python3 -m pip install -q --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install -q pyjwt cryptography
+          python3 .github/scripts/asc_check.py
+
       - name: Make the Xcode project
         run: |
           xcodebuild -version
