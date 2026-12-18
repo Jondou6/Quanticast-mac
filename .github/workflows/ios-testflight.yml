@@ -13,6 +13,9 @@ on:
         required: false
   push:
     tags: ['ios-v*']
+    # Claude's working branch: changing .github/run/ios there starts a run.
+    branches: [claude/project-thread-wa1xbb]
+    paths: ['.github/run/ios']
 permissions:
   contents: read
 concurrency: { group: ios-testflight, cancel-in-progress: false }
