@@ -22,10 +22,13 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
       BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set paths for this run
+        run: |
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Check the secrets are there
         env:

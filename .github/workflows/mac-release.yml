@@ -14,11 +14,13 @@ jobs:
   release:
     runs-on: macos-15
     timeout-minutes: 60
-    env:
-      KEYCHAIN: ${{ runner.temp }}/signing.keychain-db
-      ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set paths for this run
+        run: |
+          echo "KEYCHAIN=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Check the secrets are there
         env:
