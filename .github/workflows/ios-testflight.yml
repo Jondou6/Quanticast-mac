@@ -115,6 +115,10 @@ jobs:
       - if: failure()
         name: Show what went wrong
         run: |
+          for d in $(find /var/folders "$TMPDIR" -maxdepth 4 -name '*.xcdistributionlogs' 2>/dev/null); do
+            cp -R "$d" . 2>/dev/null || true
+            grep -hiE "error|fail|denied|forbidden|status code|401|403|permission|credential" "$d"/IDEDistribution*.log 2>/dev/null | grep -v "^\s*$" | cut -c1-380 | sort -u | tail -40 | while IFS= read -r l; do echo "::warning title=distribution log::$l"; done
+          done
           for f in archive.log export.log; do [ -f "$f" ] && grep -E "error:|Error |failed|FAILED|not found|No profiles|permission" "$f" | sort -u | head -15 | while IFS= read -r l; do echo "::error title=$f::${l:0:400}"; done; done
           true
 
@@ -125,6 +129,7 @@ jobs:
           path: |
             archive.log
             export.log
+            *.xcdistributionlogs
 
       - if: always()
         name: Remove the key
