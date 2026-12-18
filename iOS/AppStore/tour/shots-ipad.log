@@ -1,0 +1,75 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination id=85A84C82-EE92-4D03-9047-DA9CD73E095D -derivedDataPath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq -resultBundlePath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-1.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  QuantiCast: /Users/runner/work/Quanticast-mac/Quanticast-mac
+
+Writing result bundle at path:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-1.xcresult
+
+2026-12-18 20:17:57.637 xcodebuild[11998:48736] [MT] IDETestOperationsObserverDebug: 380.615 elapsed -- Testing started completed.
+2026-12-18 20:17:57.651 xcodebuild[11998:48736] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 20:17:57.651 xcodebuild[11998:48736] [MT] IDETestOperationsObserverDebug: 380.615 sec, +380.615 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-1.xcresult
+
+Testing failed:
+	Test target UITests encountered an error (The bundle identifier for QuantiCast couldn’t be read. No such file or directory: “/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/Build/Products/Debug-iphonesimulator/QuantiCast”.)
+
+** TEST EXECUTE FAILED **
+
+Testing started
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination id=85A84C82-EE92-4D03-9047-DA9CD73E095D -derivedDataPath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq -resultBundlePath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-2.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  QuantiCast: /Users/runner/work/Quanticast-mac/Quanticast-mac
+
+Writing result bundle at path:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-2.xcresult
+
+2026-12-18 20:18:55.372 xcodebuild[12855:56878] [MT] IDETestOperationsObserverDebug: 36.676 elapsed -- Testing started completed.
+2026-12-18 20:18:55.372 xcodebuild[12855:56878] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 20:18:55.373 xcodebuild[12855:56878] [MT] IDETestOperationsObserverDebug: 36.676 sec, +36.676 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-2.xcresult
+
+Testing failed:
+	Test target UITests encountered an error (The bundle identifier for QuantiCast couldn’t be read. No such file or directory: “/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/Build/Products/Debug-iphonesimulator/QuantiCast”.)
+
+** TEST EXECUTE FAILED **
+
+Testing started
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination id=85A84C82-EE92-4D03-9047-DA9CD73E095D -derivedDataPath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq -resultBundlePath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-3.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  QuantiCast: /Users/runner/work/Quanticast-mac/Quanticast-mac
+
+Writing result bundle at path:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-3.xcresult
+
+2026-12-18 20:20:50.382 xcodebuild[14846:62075] [MT] IDETestOperationsObserverDebug: 102.531 elapsed -- Testing started completed.
+2026-12-18 20:20:50.383 xcodebuild[14846:62075] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 20:20:50.383 xcodebuild[14846:62075] [MT] IDETestOperationsObserverDebug: 102.532 sec, +102.532 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/ipad-3.xcresult
+
+Testing failed:
+	Test target UITests encountered an error (The bundle identifier for QuantiCast couldn’t be read. No such file or directory: “/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/Build/Products/Debug-iphonesimulator/QuantiCast”.)
+
+** TEST EXECUTE FAILED **
+
+Testing started

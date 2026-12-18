@@ -1,0 +1,346 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination id=8032D466-0CD8-413E-84DF-4E303703E126 -derivedDataPath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq -resultBundlePath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-1.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  QuantiCast: /Users/runner/work/Quanticast-mac/Quanticast-mac
+
+Writing result bundle at path:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-1.xcresult
+
+2026-12-18 19:58:10.378 xcodebuild[4313:18458] [MT] IDETestOperationsObserverDebug: 43.294 elapsed -- Testing started completed.
+2026-12-18 19:58:10.379 xcodebuild[4313:18458] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 19:58:10.379 xcodebuild[4313:18458] [MT] IDETestOperationsObserverDebug: 43.294 sec, +43.294 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-1.xcresult
+
+Testing failed:
+	Test target UITests encountered an error (The bundle identifier for QuantiCast couldn’t be read. No such file or directory: “/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/Build/Products/Debug-iphonesimulator/QuantiCast”.)
+
+** TEST EXECUTE FAILED **
+
+Testing started
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination id=8032D466-0CD8-413E-84DF-4E303703E126 -derivedDataPath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq -resultBundlePath /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-2.xcresult
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  QuantiCast: /Users/runner/work/Quanticast-mac/Quanticast-mac
+
+Writing result bundle at path:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-2.xcresult
+
+2026-12-18 19:58:33.839 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 19:59:04.386071+0000 UITests-Runner[7963:28070] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-18 19:59:25.799.
+Test Suite 'UITests.xctest' started at 2026-12-18 19:59:25.805.
+Test Suite 'Tour' started at 2026-12-18 19:59:25.805.
+Test Case '-[UITests.Tour testGuide]' started.
+    t =     0.01s Start Test at 2026-12-18 19:59:25.819
+objc[7963]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.ChqQ82/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x103200310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.ChqQ82/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x103234398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     1.39s Set Up
+    t =     1.40s Open com.quantisheet.quanticast
+    t =     1.41s     Launch com.quantisheet.quanticast
+2026-12-18 19:59:28.673 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-18 19:59:28.673 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-18 19:59:28.924 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+    t =     8.96s         Setting up automation session
+    t =    19.08s         Wait for com.quantisheet.quanticast to idle
+    t =    28.56s Waiting 15.0s for "step1" Any to exist
+    t =    29.61s     Checking `Expect predicate `existsNoRetry == 1` for object "step1" Any`
+    t =    29.61s         Checking existence of `"step1" Any`
+    t =    30.62s Waiting 30.0s for "step1" Any to exist
+    t =    31.68s     Checking `Expect predicate `existsNoRetry == 1` for object "step1" Any`
+    t =    31.68s         Checking existence of `"step1" Any`
+    t =    32.73s Added attachment named '7 guide'
+    t =    32.73s Waiting 30.0s for "Picture, no spot marked" Image to exist
+    t =    33.76s     Checking `Expect predicate `existsNoRetry == 1` for object "Picture, no spot marked" Image`
+    t =    33.76s         Checking existence of `"Picture, no spot marked" Image`
+    t =    34.51s Tap "Picture, no spot marked" Image[0.50, 0.60]
+    t =    34.51s     Wait for com.quantisheet.quanticast to idle
+    t =    34.52s     Find the "Picture, no spot marked" Image
+    t =    34.69s     Check for interrupting elements affecting "Picture, no spot marked" Image
+    t =    34.87s     Synthesize event
+    t =    34.88s         Find the "Picture, no spot marked" Image
+    t =    35.12s         Find the "Picture, no spot marked" Image
+    t =    35.33s         Find the "Picture, no spot marked" Image
+    t =    36.01s     Wait for com.quantisheet.quanticast to idle
+    t =    36.19s Waiting 5.0s for "Picture, spot marked" Image to exist
+    t =    37.25s     Checking `Expect predicate `existsNoRetry == 1` for object "Picture, spot marked" Image`
+    t =    37.25s         Checking existence of `"Picture, spot marked" Image`
+    t =    37.51s Find the "step2" Any
+    t =    38.03s Find the "step2" TextField
+    t =    38.63s Find the "step2" TextField
+    t =    39.08s Find the "step2" TextField
+    t =    39.56s Tap "step2" TextField
+    t =    39.56s     Wait for com.quantisheet.quanticast to idle
+    t =    39.56s     Find the "step2" TextField
+    t =    39.90s     Check for interrupting elements affecting "step2" TextField
+    t =    40.07s     Synthesize event
+    t =    40.43s     Wait for com.quantisheet.quanticast to idle
+    t =    46.24s Type 'Tap Save' into "step2" TextField
+    t =    46.24s     Wait for com.quantisheet.quanticast to idle
+    t =    46.81s     Find the "step2" TextField
+    t =    52.71s     Check for interrupting elements affecting "step2" TextField
+    t =    53.46s     Synthesize event
+    t =    53.87s     Wait for com.quantisheet.quanticast to idle
+    t =    54.39s Added attachment named '8 guide step'
+    t =    54.39s Swipe down Target Application 'com.quantisheet.quanticast'
+    t =    54.39s     Wait for com.quantisheet.quanticast to idle
+    t =    54.41s     Find the Target Application 'com.quantisheet.quanticast'
+    t =    54.79s     Check for interrupting elements affecting "QuantiClip" Application
+    t =    55.05s     Synthesize event
+    t =    55.59s     Wait for com.quantisheet.quanticast to idle
+    t =    57.32s Tap "Save" Button[0.50, 0.50]
+    t =    57.33s     Wait for com.quantisheet.quanticast to idle
+    t =    57.41s     Find the "Save" Button
+    t =    58.03s     Check for interrupting elements affecting "save" Button
+    t =    58.42s     Synthesize event
+    t =    58.43s         Find the "save" Button
+    t =    59.01s         Find the "save" Button
+    t =    59.47s         Find the "save" Button
+    t =    60.32s     Wait for com.quantisheet.quanticast to idle
+    t =    62.06s Waiting 5.0s for "PDF" Button to exist
+    t =    63.06s     Checking `Expect predicate `existsNoRetry == 1` for object "PDF" Button`
+    t =    63.06s         Checking existence of `"PDF" Button`
+    t =    63.25s Tap "PDF" Button
+    t =    63.25s     Wait for com.quantisheet.quanticast to idle
+    t =    63.26s     Find the "PDF" Button
+    t =    63.44s     Check for interrupting elements affecting "PDF" Button
+    t =    63.60s     Synthesize event
+    t =    64.54s     Wait for com.quantisheet.quanticast to idle
+    t =    66.93s Waiting 15.0s for "ActivityListView" Other to exist
+    t =    67.99s     Checking `Expect predicate `existsNoRetry == 1` for object "ActivityListView" Other`
+    t =    67.99s         Checking existence of `"ActivityListView" Other`
+    t =    69.10s Added attachment named '9 share guide'
+    t =    69.10s Tear Down
+Test Case '-[UITests.Tour testGuide]' passed (78.307 seconds).
+Test Case '-[UITests.Tour testMarkup]' started.
+    t =     0.00s Start Test at 2026-12-18 20:00:44.128
+    t =     0.05s Set Up
+    t =     0.05s Open com.quantisheet.quanticast
+    t =     0.05s     Launch com.quantisheet.quanticast
+    t =     0.05s         Terminate com.quantisheet.quanticast:8807
+2026-12-18 20:00:45.408 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:00:45.411 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:00:45.425 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:00:45.451 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-18 20:00:45.451 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-18 20:00:45.519 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+    t =     2.19s         Setting up automation session
+    t =    11.13s         Wait for com.quantisheet.quanticast to idle
+    t =    15.66s Waiting 15.0s for "Sample" Button to exist
+    t =    16.67s     Checking `Expect predicate `existsNoRetry == 1` for object "Sample" Button`
+    t =    16.67s         Checking existence of `"Sample" Button`
+    t =    17.66s Waiting 30.0s for "Sample" Button to exist
+    t =    18.73s     Checking `Expect predicate `existsNoRetry == 1` for object "Sample" Button`
+    t =    18.73s         Checking existence of `"Sample" Button`
+    t =    19.97s Added attachment named '4 snap'
+    t =    19.97s Tap "Sample" Button
+    t =    19.97s     Wait for com.quantisheet.quanticast to idle
+    t =    20.05s     Find the "Sample" Button
+    t =    20.42s     Check for interrupting elements affecting "Sample" Button
+    t =    20.69s     Synthesize event
+    t =    21.06s     Wait for com.quantisheet.quanticast to idle
+    t =    21.63s Waiting 30.0s for "picture" Any to exist
+    t =    22.69s     Checking `Expect predicate `existsNoRetry == 1` for object "picture" Any`
+    t =    22.69s         Checking existence of `"picture" Any`
+    t =    23.40s Find the "Undo" Button
+    t =    23.51s Press "picture" Any[0.35, 0.60] for 0.1 seconds, then drag to "picture" Any[0.50, 0.85] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    23.51s     Wait for com.quantisheet.quanticast to idle
+    t =    23.52s     Find the "picture" Any
+    t =    23.98s     Check for interrupting elements affecting "picture" Other
+    t =    24.33s     Synthesize event
+    t =    24.33s         Find the "picture" Other
+    t =    25.00s         Find the "picture" Other
+    t =    25.46s         Find the "picture" Other
+    t =    25.98s         Find the "picture" Other
+    t =    27.45s         Find the "picture" Other
+    t =    28.43s     Wait for com.quantisheet.quanticast to idle
+    t =    28.44s Find the "Undo" Button
+    t =    28.54s Tap "Blur" Button
+    t =    28.54s     Wait for com.quantisheet.quanticast to idle
+    t =    28.55s     Find the "Blur" Button
+    t =    28.63s     Check for interrupting elements affecting "Blur" Button
+    t =    28.73s     Synthesize event
+    t =    29.04s     Wait for com.quantisheet.quanticast to idle
+    t =    29.06s Press "picture" Other[0.55, 0.20] for 0.1 seconds, then drag to "picture" Other[0.70, 0.35] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    29.06s     Wait for com.quantisheet.quanticast to idle
+    t =    29.07s     Find the "picture" Other
+    t =    29.26s     Check for interrupting elements affecting "picture" Other
+    t =    29.43s     Synthesize event
+    t =    29.44s         Find the "picture" Other
+    t =    29.65s         Find the "picture" Other
+    t =    29.80s         Find the "picture" Other
+    t =    29.97s         Find the "picture" Other
+    t =    30.14s         Find the "picture" Other
+    t =    30.89s     Wait for com.quantisheet.quanticast to idle
+    t =    30.90s Tap "Number" Button
+    t =    30.90s     Wait for com.quantisheet.quanticast to idle
+    t =    31.01s     Find the "Number" Button
+    t =    31.22s     Check for interrupting elements affecting "Number" Button
+    t =    31.30s     Synthesize event
+    t =    31.62s     Wait for com.quantisheet.quanticast to idle
+    t =    31.63s Tap "picture" Other[0.35, 0.15]
+    t =    31.63s     Wait for com.quantisheet.quanticast to idle
+    t =    31.64s     Find the "picture" Other
+    t =    31.84s     Check for interrupting elements affecting "picture" Other
+    t =    32.00s     Synthesize event
+    t =    32.00s         Find the "picture" Other
+    t =    32.20s         Find the "picture" Other
+    t =    32.37s         Find the "picture" Other
+    t =    32.80s     Wait for com.quantisheet.quanticast to idle
+    t =    32.80s Tap "Text" Button
+    t =    32.80s     Wait for com.quantisheet.quanticast to idle
+    t =    32.81s     Find the "Text" Button
+    t =    32.92s     Check for interrupting elements affecting "Text" Button
+    t =    33.04s     Synthesize event
+    t =    33.38s     Wait for com.quantisheet.quanticast to idle
+    t =    33.39s Tap "picture" Other[0.35, 0.55]
+    t =    33.39s     Wait for com.quantisheet.quanticast to idle
+    t =    33.40s     Find the "picture" Other
+    t =    33.71s     Check for interrupting elements affecting "picture" Other
+    t =    33.96s     Synthesize event
+    t =    33.96s         Find the "picture" Other
+    t =    34.34s         Find the "picture" Other
+    t =    34.51s         Find the "picture" Other
+    t =    35.00s     Wait for com.quantisheet.quanticast to idle
+    t =    36.98s Waiting 5.0s for TextField (First Match) to exist
+    t =    38.02s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =    38.02s         Checking existence of `TextField (First Match)`
+    t =    38.26s Type 'Tap last' into TextField (First Match)
+    t =    38.26s     Wait for com.quantisheet.quanticast to idle
+    t =    38.27s     Find the TextField (First Match)
+    t =    38.45s     Check for interrupting elements affecting "Your text" TextField
+    t =    38.79s     Synthesize event
+    t =    39.16s     Wait for com.quantisheet.quanticast to idle
+    t =    39.17s Tap "Add" Button
+    t =    39.17s     Wait for com.quantisheet.quanticast to idle
+    t =    39.18s     Find the "Add" Button
+    t =    39.34s     Check for interrupting elements affecting "Add" Button
+    t =    39.47s     Synthesize event
+    t =    39.79s     Wait for com.quantisheet.quanticast to idle
+    t =    42.17s Added attachment named '5 markup'
+    t =    42.18s Tap "Share" Button
+    t =    42.18s     Wait for com.quantisheet.quanticast to idle
+    t =    42.37s     Find the "Share" Button
+    t =    44.60s     Check for interrupting elements affecting "Share" Button
+    t =    49.30s     Synthesize event
+    t =    53.15s     Wait for com.quantisheet.quanticast to idle
+    t =    53.78s Waiting 12.0s for "ActivityListView" Other to exist
+    t =    54.83s     Checking `Expect predicate `existsNoRetry == 1` for object "ActivityListView" Other`
+    t =    54.83s         Checking existence of `"ActivityListView" Other`
+    t =    57.72s Added attachment named '6 share'
+    t =    57.72s Tear Down
+Test Case '-[UITests.Tour testMarkup]' passed (166.763 seconds).
+Test Case '-[UITests.Tour testRecordings]' started.
+    t =     0.01s Start Test at 2026-12-18 20:03:30.918
+    t =     0.50s Set Up
+    t =     0.51s Open com.quantisheet.quanticast
+    t =     0.51s     Launch com.quantisheet.quanticast
+    t =     0.51s         Terminate com.quantisheet.quanticast:10495
+2026-12-18 20:03:35.605 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:03:35.645 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:03:35.797 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:03:44.424 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-18 20:03:44.425 xcodebuild[6906:25160] [MT] IDELaunchParametersSnapshot: no debugger version
+2026-12-18 20:03:45.734 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+    t =    30.39s         Setting up automation session
+    t =    30.68s         Wait for com.quantisheet.quanticast to idle
+    t =    31.70s Waiting 30.0s for "record" Button to exist
+    t =    32.75s     Checking `Expect predicate `existsNoRetry == 1` for object "record" Button`
+    t =    32.75s         Checking existence of `"record" Button`
+    t =    33.79s Added attachment named '1 record'
+    t =    33.79s Waiting 30.0s for "Recording sample" StaticText to exist
+    t =    34.83s     Checking `Expect predicate `existsNoRetry == 1` for object "Recording sample" StaticText`
+    t =    34.84s         Checking existence of `"Recording sample" StaticText`
+    t =    34.96s Checking existence of `StaticText (First Match)`
+    t =    35.26s Find the StaticText (First Match)
+    t =    35.52s Tap "Recording sample" StaticText
+    t =    35.52s     Wait for com.quantisheet.quanticast to idle
+    t =    35.53s     Find the "Recording sample" StaticText
+    t =    35.63s     Check for interrupting elements affecting "Recording sample" StaticText
+    t =    35.73s     Synthesize event
+    t =    36.11s     Wait for com.quantisheet.quanticast to idle
+    t =    37.61s Waiting 30.0s for "photos" Button to exist
+    t =    38.76s     Checking `Expect predicate `existsNoRetry == 1` for object "photos" Button`
+    t =    38.76s         Checking existence of `"photos" Button`
+    t =    39.82s Tap "photos" Button
+    t =    39.82s     Wait for com.quantisheet.quanticast to idle
+    t =    40.04s     Find the "photos" Button
+    t =    40.19s     Check for interrupting elements affecting "photos" Button
+    t =    40.32s     Synthesize event
+    t =    40.65s     Wait for com.quantisheet.quanticast to idle
+    t =    41.20s Tap Target Application 'com.quantisheet.quanticast'
+    t =    41.20s     Wait for com.quantisheet.quanticast to idle
+    t =    41.30s     Find the Target Application 'com.quantisheet.quanticast'
+    t =    41.68s     Check for interrupting elements affecting "QuantiClip" Application
+    t =    41.89s     Synthesize event
+    t =    42.32s     Wait for com.quantisheet.quanticast to idle
+    t =    42.33s Waiting 20.0s for "note" Any to exist
+    t =    43.42s     Checking `Expect predicate `existsNoRetry == 1` for object "note" Any`
+    t =    43.42s         Checking existence of `"note" Any`
+    t =    43.73s Added attachment named '2a saved'
+    t =    43.73s Tap "Recording sample" StaticText
+    t =    43.73s     Wait for com.quantisheet.quanticast to idle
+    t =    43.73s     Find the "Recording sample" StaticText
+    t =    43.83s     Check for interrupting elements affecting "Recording sample" StaticText
+    t =    43.92s     Synthesize event
+    t =    44.26s     Wait for com.quantisheet.quanticast to idle
+    t =    44.56s Waiting 30.0s for "from" Any to exist
+    t =    45.57s     Checking `Expect predicate `existsNoRetry == 1` for object "from" Any`
+    t =    45.57s         Checking existence of `"from" Any`
+    t =    49.70s Added attachment named '2 player'
+    t =    49.70s Find the "from" Any
+    t =    50.90s Press "from" Other[0.50, 0.50] for 0.2 seconds, then drag to Target Application 'com.quantisheet.quanticast'[0.55, 0.00] -> (0.0, 726.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    50.90s     Wait for com.quantisheet.quanticast to idle
+    t =    50.90s     Find the "from" Other
+    t =    51.66s     Check for interrupting elements affecting "from" Other
+    t =    52.04s     Synthesize event
+    t =    52.29s         Find the "from" Other
+    t =    53.20s         Find the "from" Other
+    t =    56.44s         Find the Target Application 'com.quantisheet.quanticast'
+    t =    56.83s         Find the Target Application 'com.quantisheet.quanticast'
+    t =    57.31s         Find the "from" Other
+    t =    59.56s     Wait for com.quantisheet.quanticast to idle
+    t =    59.60s Find the "share" Button
+    t =    59.85s Tap "share" Button
+    t =    59.85s     Wait for com.quantisheet.quanticast to idle
+    t =    59.86s     Find the "share" Button
+    t =    59.99s     Check for interrupting elements affecting "share" Button
+    t =    60.13s     Synthesize event
+    t =    60.46s     Wait for com.quantisheet.quanticast to idle
+    t =    60.50s Waiting 10.0s for "Recording sample trimmed" StaticText to exist
+    t =    61.58s     Checking `Expect predicate `existsNoRetry == 1` for object "Recording sample trimmed" StaticText`
+    t =    61.59s         Checking existence of `"Recording sample trimmed" StaticText`
+    t =    61.95s Added attachment named '3 trimmed'
+    t =    61.96s Tear Down
+Test Case '-[UITests.Tour testRecordings]' passed (74.709 seconds).
+Test Suite 'Tour' passed at 2026-12-18 20:04:45.625.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 319.780 (319.820) seconds
+Test Suite 'UITests.xctest' passed at 2026-12-18 20:04:45.635.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 319.780 (319.830) seconds
+Test Suite 'All tests' passed at 2026-12-18 20:04:45.636.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 319.780 (319.838) seconds
+2026-12-18 20:04:46.426 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:46.429 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:46.442 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:46.778 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:46.778 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:46.802 xcodebuild[6906:25160] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-18 20:04:48.400 xcodebuild[6906:25160] [MT] IDETestOperationsObserverDebug: 375.375 elapsed -- Testing started completed.
+2026-12-18 20:04:48.400 xcodebuild[6906:25160] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 20:04:48.400 xcodebuild[6906:25160] [MT] IDETestOperationsObserverDebug: 375.375 sec, +375.375 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/tmp.7L4Qkjtcbq/iphone-2.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
