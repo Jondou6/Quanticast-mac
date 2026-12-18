@@ -15,7 +15,7 @@ permissions:
 concurrency: { group: mac-release, cancel-in-progress: false }
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
