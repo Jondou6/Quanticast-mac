@@ -1,0 +1,24 @@
+# Adds the App Store Connect team to QuantiCast's internal TestFlight group, so they can install builds.
+name: TestFlight testers
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-wa1xbb]
+    paths: ['.github/run/testers']
+permissions:
+  contents: read
+jobs:
+  testers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"; export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          pip install -q pyjwt cryptography
+          python3 .github/scripts/asc_testers.py
+          rm -f "$ASC_KEY_PATH"
