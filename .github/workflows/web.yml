@@ -1,0 +1,19 @@
+# Checks that trimming a recording in the web and extension editions keeps its sound.
+name: Web check
+on:
+  push:
+    paths: ['QuantiCast-Web/**']
+  pull_request:
+    paths: ['QuantiCast-Web/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node QuantiCast-Web/test/trim.js
