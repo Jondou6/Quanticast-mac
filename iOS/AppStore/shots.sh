@@ -23,6 +23,8 @@ xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -d
 rm -rf AppStore/screens; mkdir -p AppStore/screens/iphone AppStore/screens/ipad
 for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
   xcrun simctl boot "$U" 2>/dev/null || true; xcrun simctl bootstatus "$U" -b >/dev/null
+  # The tour taps Save to Photos; without this grant the permission alert blocks the tour (Sample button, guide steps) and only "1 record" is captured.
+  xcrun simctl privacy "$U" grant photos-add com.quantisheet.quanticast || true
   xcrun simctl status_bar "$U" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
   xcrun simctl ui "$U" appearance light || true
   ok=0; for n in 1 2 3; do
