@@ -21,9 +21,14 @@ echo "iPhone: $PN  iPad: $TN"
 D=$(mktemp -d)
 # Signed ad hoc (not unsigned) so the app keeps its app group: without it the sample recording is moved onto itself and shows as "Recording sample (2) (2)".
 xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$P" -derivedDataPath "$D" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > shots-build.log 2>&1 || { grep -E "error:" shots-build.log | sort -u | head -20; exit 1; }
+RUN=$(ls "$D"/Build/Products/*.xctestrun | head -1); echo "test run file: $RUN"
 rm -rf AppStore/screens AppStore/tour; mkdir -p AppStore/screens/iphone AppStore/screens/ipad
 for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
+  # One simulator at a time, and the app installed up front, so a failed install shows its real reason (xcodebuild only said
+  # "The bundle identifier for QuantiCast couldn't be read" on the iPad).
+  xcrun simctl shutdown all 2>/dev/null || true
   xcrun simctl boot "$U" 2>/dev/null || true; xcrun simctl bootstatus "$U" -b >/dev/null
+  xcrun simctl install "$U" "$D/Build/Products/Debug-iphonesimulator/QuantiCast.app" || echo "::warning::$K: installing the app on the simulator failed"
   # The tour taps Save to Photos; without this grant the permission alert blocks the tour (Sample button, guide steps) and only "1 record" is captured.
   xcrun simctl privacy "$U" grant photos-add com.quantisheet.quanticast || true
   xcrun simctl status_bar "$U" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
@@ -31,7 +36,7 @@ for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
   # Up to 3 tries. A retry runs only the tests that failed (a simulator can time out launching the app), and keeps the pictures from every try.
   only=(); outs=(); : > "shots-$K.log"
   for n in 1 2 3; do
-    xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$U" -derivedDataPath "$D" -resultBundlePath "$D/$K-$n.xcresult" ${only[@]+"${only[@]}"} > "shots-$K-$n.log" 2>&1 && rc=0 || rc=$?
+    xcodebuild test-without-building -xctestrun "$RUN" -destination "id=$U" -resultBundlePath "$D/$K-$n.xcresult" ${only[@]+"${only[@]}"} > "shots-$K-$n.log" 2>&1 && rc=0 || rc=$?
     cat "shots-$K-$n.log" >> "shots-$K.log"
     out="$D/att-$K-$n"; xcrun xcresulttool export attachments --path "$D/$K-$n.xcresult" --output-path "$out" >/dev/null 2>&1 && outs+=("$out")
     [ $rc = 0 ] && break
