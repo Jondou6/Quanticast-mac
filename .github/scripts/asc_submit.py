@@ -84,7 +84,8 @@ for i in range(40):
     if not bs: fail(f"No build of version {L['version']} uploaded yet")
     print(f"newest build {bs[0]['attributes'].get('version')} is {bs[0]['attributes'].get('processingState')}; waiting", flush=True); time.sleep(30)
 if not build: fail("The build did not finish processing in 20 minutes")
-note(f"Build {build['attributes']['version']} ({L['version']}) is processed")
+print(f"Build {build['attributes']['version']} ({L['version']}) is processed")
+warn(f"Build {build['attributes']['version']}: usesNonExemptEncryption={build['attributes'].get('usesNonExemptEncryption')}")
 if build["attributes"].get("usesNonExemptEncryption") is None:
     try: patch_attrs("builds", build["id"], {"usesNonExemptEncryption": False}, "export compliance")
     except SystemExit: warn("Could not set export compliance on the build")
@@ -99,13 +100,13 @@ info = editable[0]["id"]
 call("PATCH", f"/v1/appInfos/{info}", {"data": {"type": "appInfos", "id": info, "relationships": {
     "primaryCategory": {"data": {"type": "appCategories", "id": L["primaryCategory"]}},
     "secondaryCategory": {"data": {"type": "appCategories", "id": L["secondaryCategory"]}}}}})
-note(f"Categories: {L['primaryCategory']}, {L['secondaryCategory']}")
+print(f"Categories: {L['primaryCategory']}, {L['secondaryCategory']}")
 
 locs = call("GET", f"/v1/appInfos/{info}/appInfoLocalizations")["data"]
 loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
 if loc:
     patch_attrs("appInfoLocalizations", loc["id"], {"subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}, "subtitle and privacy policy")
-    note(f"Name {loc['attributes'].get('name')!r}, subtitle and privacy policy set")
+    print(f"Name {loc['attributes'].get('name')!r}, subtitle and privacy policy set")
 else: fail(f"No {L['locale']} app information; the app's primary language may differ")
 
 age = get(f"/v1/appInfos/{info}/ageRatingDeclaration")
@@ -123,7 +124,7 @@ if age and age.get("data"):
 else: warn("No age rating declaration found")
 
 # ---- price (free) and availability (everywhere), only if not set yet
-if not get(f"/v1/apps/{app}/appPriceSchedule"):
+if True:  # always (re)set: Apple returns a schedule stub even when no price was ever set
     pts = call("GET", f"/v1/apps/{app}/appPricePoints?filter[territory]=USA&limit=200")["data"]
     free = next((p for p in pts if float(p["attributes"].get("customerPrice") or 1) == 0), None)
     if not free: fail("No free price point found")
@@ -133,7 +134,6 @@ if not get(f"/v1/apps/{app}/appPriceSchedule"):
         "included": [{"type": "appPrices", "id": "${p0}", "attributes": {"startDate": None},
                       "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free["id"]}}}}]})
     note("Price set to free")
-else: note("Price already set")
 if not get(f"/v1/apps/{app}/appAvailabilityV2"):
     terr = call("GET", "/v1/territories?limit=200")["data"]
     call("POST", "/v2/appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True},
@@ -166,7 +166,7 @@ if vloc: patch_attrs("appStoreVersionLocalizations", vloc["id"], text, "descript
 else:
     vloc = call("POST", "/v1/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations", "attributes": dict(text, locale=L["locale"]),
                 "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})["data"]
-note("Description, keywords, promotional text and links set")
+print("Description, keywords, promotional text and links set")
 
 # ---- screenshots: replace each set with the pictures in its folder
 sets = call("GET", f"/v1/appStoreVersionLocalizations/{vloc['id']}/appScreenshotSets?limit=50")["data"]
@@ -231,8 +231,8 @@ if not items:
     except ApiError as e:
         for err in json.loads(e.body).get("errors", []):
             print(f"::error title=Not ready for review::{err.get('detail') or err.get('title')}"[:900])
-            for a in (err.get("meta") or {}).get("associatedErrors", {}).values():
-                for x in a: print(f"::error title=Missing::{x.get('detail') or x.get('title')}"[:900])
+            for where, a in (err.get("meta") or {}).get("associatedErrors", {}).items():
+                for x in a: print(f"::error title=Missing::{where} {x.get('code')} {x.get('detail') or x.get('title')} {flat(json.dumps(x.get('meta') or x.get('source') or ''))}"[:900])
         raise SystemExit(1)
 try: call("PATCH", f"/v1/reviewSubmissions/{sub}", {"data": {"type": "reviewSubmissions", "id": sub, "attributes": {"submitted": True}}})
 except ApiError as e:
