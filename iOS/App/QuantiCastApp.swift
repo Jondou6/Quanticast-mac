@@ -100,7 +100,7 @@ final class Store: ObservableObject {
             for u in (try? f.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? [] where u.pathExtension == "mp4" {
                 guard let v = try? u.resourceValues(forKeys: Set(keys)), u.lastPathComponent != busy || Date().timeIntervalSince(v.contentModificationDate ?? .distantPast) > 8 else { continue }
                 if Movie.finish(u) == .nothingRecorded { try? f.removeItem(at: u); empty += 1; continue }
-                if Movie(u) != nil { let to = Files.free(beside: lib.appendingPathComponent(u.lastPathComponent), suffix: ""); try? f.moveItem(at: u, to: to) }
+                if Movie(u) != nil, dir.standardizedFileURL != lib.standardizedFileURL { let to = Files.free(beside: lib.appendingPathComponent(u.lastPathComponent), suffix: ""); try? f.moveItem(at: u, to: to) }
             }
             for u in (try? f.contentsOfDirectory(at: lib, includingPropertiesForKeys: keys)) ?? [] where u.pathExtension == "mp4" {
                 guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
