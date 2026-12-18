@@ -28,3 +28,10 @@ for u in users:
          "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": g["id"]}]}}}})
     added += 1
 print(f"::notice::{len(users)} team user(s); {added} newly added to TestFlight, {len(have)} were already in the group")
+print(f"group hasAccessToAllBuilds={g['attributes'].get('hasAccessToAllBuilds')}")
+if not g["attributes"].get("hasAccessToAllBuilds"):
+    bs = call("GET", f"/v1/builds?filter[app]={app}&filter[processingState]=VALID&sort=-uploadedDate&limit=1")["data"]
+    if bs:
+        call("POST", f"/v1/betaGroups/{g['id']}/relationships/builds", {"data": [{"type": "builds", "id": bs[0]["id"]}]})
+        print(f"::notice::Build {bs[0]['attributes']['version']} added to the internal group")
+else: print("::notice::The internal group gets every build automatically")
