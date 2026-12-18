@@ -98,6 +98,14 @@ jobs:
           spctl -a -vvv -t exec dist/QuantiCast.app
           shasum -a 256 dist/QuantiCast.dmg | tee dist/QuantiCast.dmg.sha256
 
+      - if: failure()
+        name: Show what went wrong
+        run: |
+          for f in build.log notary-app-log.json; do [ -f "$f" ] && grep -E "error|Error|FAILED|Invalid|issues|message" "$f" | head -15 | while IFS= read -r l; do echo "::error title=$f::${l:0:400}"; done; done
+          [ -f notary-app.json ] && echo "::error title=notary::$(cat notary-app.json | head -c 400)"
+          [ -f notary-dmg.json ] && echo "::error title=notary dmg::$(cat notary-dmg.json | head -c 400)"
+          true
+
       - if: always()
         uses: actions/upload-artifact@v4
         with:
