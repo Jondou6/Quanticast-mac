@@ -28,7 +28,7 @@ def edition(d,name,words,change):
         for a,b in words: t=t.replace(a,b)
         assert 'Chrome' not in t,f; open(f'{d}/{f}','w').write(t)
     m=json.load(open(d+'/manifest.json')); change(m); json.dump(m,open(d+'/manifest.json','w'),indent=2)
-edition('out/edge','Edge',[("Chrome\\'s own pages and its Web Store","Edge\\'s own pages and extension stores"),('Chrome','Edge')],lambda m:None)
+edition('out/edge','Edge',[("Chrome\\'s own pages and its Web Store","Edge\\'s own pages and extension stores"),('a Chrome','an Edge'),('Chrome','Edge')],lambda m:None)
 def safari(m):
     m['permissions']=['activeTab','scripting','storage','nativeMessaging']; del m['minimum_chrome_version']; m['browser_specific_settings']={'safari':{'strict_min_version':'17.5'}}; m['icons']={'48':'icons/48.png','128':'icons/128.png','512':'icons/512.png'}
 edition('out/safari','Safari',[("Chrome\\'s own pages and its Web Store","Safari\\'s own pages"),('Chrome','Safari')],safari); art.resize((512,512),Image.LANCZOS).save('out/safari/icons/512.png')
