@@ -1,0 +1,61 @@
+# Fills in QuantiCast's App Store listing (iOS/AppStore/listing.json), makes fresh screenshots on
+# a 6.9" iPhone and a 13" iPad simulator, attaches the newest processed TestFlight build and,
+# unless "Fill in only" is chosen, submits it to App Review.
+# One step only a person can do, once, in App Store Connect: App Privacy > "Data Not Collected" > Publish.
+name: App Store listing and review
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: 'Submit to App Review after filling in the listing'
+        type: boolean
+        default: true
+  push:
+    # Claude's working branch: changing .github/run/appstore there starts a run ("submit" in the file submits).
+    branches: [claude/project-thread-wa1xbb]
+    paths: ['.github/run/appstore']
+permissions:
+  contents: write
+concurrency: { group: appstore, cancel-in-progress: false }
+jobs:
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the screenshots ("reuse" in .github/run/appstore keeps the ones already here)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && grep -qi reuse .github/run/appstore && ls iOS/AppStore/screens/iphone/*.png >/dev/null 2>&1; then echo "reusing screenshots"; exit 0; fi
+          bash iOS/AppStore/shots.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: QuantiCast-App-Store-screenshots, path: iOS/AppStore/screens }
+      - name: Keep the pictures on Claude's branch, to look at
+        if: github.ref == 'refs/heads/claude/project-thread-wa1xbb'
+        run: |
+          git config user.name "QuantiCast screenshots"; git config user.email "actions@users.noreply.github.com"
+          git add -f iOS/AppStore/screens && git commit -qm "App Store screenshots from run ${{ github.run_id }} [skip ci]" && git push -q origin HEAD:${{ github.ref_name }} || echo "nothing to commit"
+
+  listing:
+    needs: screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: QuantiCast-App-Store-screenshots, path: iOS/AppStore/screens }
+      - name: Fill in the listing and submit
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SUBMIT_INPUT: ${{ inputs.submit }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"; export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          pip install -q pyjwt cryptography
+          FLAG=""
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then [ "$SUBMIT_INPUT" = true ] && FLAG=--submit
+          else grep -qi submit .github/run/appstore && FLAG=--submit || true; fi
+          python3 .github/scripts/asc_submit.py $FLAG
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
