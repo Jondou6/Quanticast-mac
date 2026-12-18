@@ -1,3 +1,4 @@
+import Photos
 import QuantiCore
 import QuantiPhone
 import SwiftUI
@@ -59,18 +60,24 @@ final class Store: ObservableObject {
     @Published private(set) var inbox: [URL] = []
     @Published private(set) var live = false
     @Published var sharing: Sharing?
+    @Published var opened: Recording?
+    @Published var note: String?
     @Published var problem: String?
     @Published var title = "" { didSet { touched = true } }
     @Published var steps: [Step] = [] { didSet { touched = true } }
     private var touched = false, working = false
     let base: URL
+    /// Where iOS's recording helper writes. Finished recordings move to `library`.
     var videos: URL { base.appendingPathComponent("Recordings", isDirectory: true) }
+    /// The app's own Recordings folder: the Files app shows it under On My iPhone, QuantiCast.
+    let library = URL.documentsDirectory.appendingPathComponent("Recordings", isDirectory: true)
+    private var seen = Set<URL>(), first = true
     var fromSafari: URL { base.appendingPathComponent("Inbox", isDirectory: true) }
     private let draft = URL.applicationSupportDirectory.appendingPathComponent("guide.json"), shared = UserDefaults(suiteName: "group.com.quantisheet.quanticast")
 
     private init() {
         base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") ?? .documentsDirectory
-        for d in [videos, fromSafari, URL.applicationSupportDirectory] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        for d in [videos, library, fromSafari, URL.applicationSupportDirectory] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
         if let d = try? Data(contentsOf: draft), let g = try? JSONDecoder().decode(Draft.self, from: d) { title = g.title; steps = g.steps; touched = false }
         NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in try? await Task.sleep(nanoseconds: 1_500_000_000); self?.refresh() } }
         #if DEBUG
@@ -84,16 +91,36 @@ final class Store: ObservableObject {
     /// Finds recordings, and makes each new one an ordinary video. One cut off by a restart or a full device is repaired the same way.
     func refresh() {
         let now = shared?.string(forKey: "live"); live = now != nil && UIScreen.main.isCaptured
-        guard !working else { return }; working = true; let dir = videos, box = fromSafari, busy = live ? now : nil
+        guard !working else { return }; working = true; let dir = videos, lib = library, box = fromSafari, busy = live ? now : nil, last = shared?.dictionary(forKey: "last")
         Task.detached(priority: .userInitiated) {
             let f = FileManager.default, keys: [URLResourceKey] = [.fileSizeKey, .creationDateKey, .contentModificationDateKey]; var found: [Recording] = []
+            var empty = 0
             for u in (try? f.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? [] where u.pathExtension == "mp4" {
                 guard let v = try? u.resourceValues(forKeys: Set(keys)), u.lastPathComponent != busy || Date().timeIntervalSince(v.contentModificationDate ?? .distantPast) > 8 else { continue }
-                if Movie.finish(u) == .nothingRecorded { try? f.removeItem(at: u); continue }
+                if Movie.finish(u) == .nothingRecorded { try? f.removeItem(at: u); empty += 1; continue }
+                if Movie(u) != nil { let to = Files.free(beside: lib.appendingPathComponent(u.lastPathComponent), suffix: ""); try? f.moveItem(at: u, to: to) }
+            }
+            for u in (try? f.contentsOfDirectory(at: lib, includingPropertiesForKeys: keys)) ?? [] where u.pathExtension == "mp4" {
+                guard let v = try? u.resourceValues(forKeys: Set(keys)) else { continue }
                 guard let m = Movie(u) else { continue }; found.append(.init(url: u, seconds: m.length, bytes: Int64((try? f.attributesOfItem(atPath: u.path)[.size] as? Int64) ?? 0), at: v.creationDate ?? .now))
             }
             let files = ((try? f.contentsOfDirectory(at: box, includingPropertiesForKeys: [.creationDateKey])) ?? []).filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.lastPathComponent < $1.lastPathComponent }, list = found.sorted { $0.at > $1.at }
-            await MainActor.run { self.recordings = list; self.inbox = files; self.working = false }
+            await MainActor.run { self.arrived(list, empty: empty, last: last); self.recordings = list; self.inbox = files; self.working = false }
+        }
+    }
+    /// Opens a recording that just arrived, or says why there isn't one.
+    private func arrived(_ list: [Recording], empty: Int, last: [String: Any]?) {
+        let new = list.filter { !seen.contains($0.url) }; seen.formUnion(list.map(\.url)); defer { first = false }
+        if let state = last?["state"] as? String, state != "recording" {
+            shared?.removeObject(forKey: "last"); let why = (last?["why"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            if state == "failed" { problem = why ?? "The recording stopped early." } else if state == "empty" || (new.isEmpty && empty > 0) { problem = "Nothing was recorded. Tap Record, then Start Broadcast, and stop it from the red mark at the top of the screen." }
+        }
+        if !first, let n = new.first, opened == nil { tab = .record; opened = n }
+    }
+    func saveToPhotos(_ u: URL) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
+            guard s == .authorized || s == .limited else { Task { @MainActor in self.problem = "QuantiCast isn't allowed to add to Photos. Turn it on in Settings, Apps, QuantiCast, Photos." }; return }
+            PHPhotoLibrary.shared().performChanges({ _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: u) }) { ok, e in Task { @MainActor in if ok { self.note = "Saved to Photos" } else { self.problem = "It couldn't be saved to Photos. \(e?.localizedDescription ?? "")" } } }
         }
     }
     func delete(_ u: URL) { do { try FileManager.default.removeItem(at: u) } catch { problem = "That couldn't be deleted." }; refresh() }

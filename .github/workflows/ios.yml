@@ -2,7 +2,7 @@
 name: iPhone and iPad check
 on:
   push:
-    branches: [try-ios]
+    branches: [try-ios, ios-save]
   workflow_dispatch:
 permissions:
   contents: read

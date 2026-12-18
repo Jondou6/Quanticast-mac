@@ -9,7 +9,7 @@ final class Handler: RPBroadcastSampleHandler {
         shared = UserDefaults(suiteName: "group.com.quantisheet.quanticast")
         guard let g = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") else { return fail("QuantiCast can't reach its storage. Reinstalling the app usually helps.") }
         let d = g.appendingPathComponent("Recordings", isDirectory: true); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        let name = Files.stamp("Recording"); writer = PhoneWriter(folder: d, name: name); shared?.set(name + ".mp4", forKey: "live")
+        let name = Files.stamp("Recording"); writer = PhoneWriter(folder: d, name: name); shared?.set(name + ".mp4", forKey: "live"); note("recording", nil)
     }
     override func processSampleBuffer(_ sb: CMSampleBuffer, with type: RPSampleBufferType) {
         guard let w = writer, sb.isValid else { return }
@@ -27,6 +27,8 @@ final class Handler: RPBroadcastSampleHandler {
             if let e = w.failure { fail("The recording stopped early. Everything up to now was saved. (\(e.localizedDescription))") }
         }
     }
-    override func broadcastFinished() { writer?.finish(); writer = nil; shared?.removeObject(forKey: "live") }
-    private func fail(_ why: String) { writer?.finish(); writer = nil; shared?.removeObject(forKey: "live"); finishBroadcastWithError(NSError(domain: "QuantiCast", code: 1, userInfo: [NSLocalizedFailureReasonErrorKey: why, NSLocalizedDescriptionKey: why])) }
+    override func broadcastFinished() { let w = writer; w?.finish(); writer = nil; shared?.removeObject(forKey: "live"); note(w?.url == nil ? "empty" : w?.failure == nil ? "saved" : "failed", w?.failure?.localizedDescription) }
+    /// Tells the app how the last recording ended, so it can say so.
+    private func note(_ state: String, _ why: String?) { shared?.set(["state": state, "why": why ?? "", "at": Date().timeIntervalSince1970], forKey: "last") }
+    private func fail(_ why: String) { writer?.finish(); writer = nil; shared?.removeObject(forKey: "live"); note("failed", why); finishBroadcastWithError(NSError(domain: "QuantiCast", code: 1, userInfo: [NSLocalizedFailureReasonErrorKey: why, NSLocalizedDescriptionKey: why])) }
 }
