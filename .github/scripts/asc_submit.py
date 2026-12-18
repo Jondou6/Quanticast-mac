@@ -11,11 +11,12 @@ L = json.load(open(ROOT / "iOS/AppStore/listing.json"))
 SUBMIT = "--submit" in sys.argv
 
 def note(m): print(f"::notice::{m}", flush=True)
-def warn(m): print(f"::warning::{m}", flush=True)
-def fail(m): print(f"::error::{m}", flush=True); raise SystemExit(1)
+def warn(m): print(f"::warning::{' '.join(str(m).split())}", flush=True)
+def flat(m): return " ".join(str(m).split())
+def fail(m): print(f"::error::{flat(m)[:3000]}", flush=True); raise SystemExit(1)
 
 class ApiError(Exception):
-    def __init__(self, code, body): self.code, self.body = code, body; super().__init__(f"{code} {body[:900]}")
+    def __init__(self, code, body): self.code, self.body = code, body; super().__init__(f"{code} {body[:2500]}")
 
 def call(method, path, body=None):
     now = int(time.time())
