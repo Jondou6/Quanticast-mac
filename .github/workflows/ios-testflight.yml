@@ -1,7 +1,11 @@
 # Builds the iPhone and iPad app (with its Broadcast and Safari extensions), signs it for the
 # App Store and uploads it to TestFlight. Run it from the Actions tab (iPhone and iPad to TestFlight,
-# Run workflow), or push a tag like ios-v0.1. Signing is automatic: Xcode makes or reuses the
-# certificates and profiles through the App Store Connect API key, so no certificate secret is needed.
+# Run workflow), or push a tag like ios-v0.1.
+# Signing goes through the App Store Connect API key alone (.github/scripts/asc_sign.py): each run
+# makes its own Apple Distribution certificate and App Store profiles, and revokes them at the end.
+# Builds already uploaded are not affected by that. No certificate secret is needed.
+# Xcode's own cloud signing is not used: its export step fails with "Authentication failed" on this team
+# even though the same key works for every App Store Connect API call.
 # Before the first run, the app com.quantisheet.quanticast must exist in App Store Connect.
 # Secrets it needs are listed in README.md, "Signing and TestFlight".
 name: iPhone and iPad to TestFlight
@@ -13,6 +17,9 @@ on:
         required: false
   push:
     tags: ['ios-v*']
+    # Claude's working branch: changing .github/run/ios there starts a run.
+    branches: [claude/project-thread-wa1xbb]
+    paths: ['.github/run/ios']
 permissions:
   contents: read
 concurrency: { group: ios-testflight, cancel-in-progress: false }
@@ -23,25 +30,26 @@ jobs:
     timeout-minutes: 60
     env:
       BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set paths for this run
-        run: |
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
-
-      - name: Check the secrets are there
+      - name: Check the secrets are there and write the key
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           miss=0
           for n in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
             [ -n "${!n}" ] || { echo "::error::Missing repository secret $n"; miss=1; }
           done
-          exit $miss
+          [ $miss = 0 ] || exit 1
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "KEYCHAIN=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          mkdir -p ~/.appstoreconnect/private_keys && cp "$RUNNER_TEMP/AuthKey.p8" ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          python3 -m pip install -q --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install -q pyjwt cryptography
 
       - name: Make the Xcode project
         run: |
@@ -50,49 +58,66 @@ jobs:
           cd iOS && xcodegen -q
           echo "Version $(grep -o 'MARKETING_VERSION: "[^"]*"' project.yml), build $BUILD_NUMBER"
 
+      # Signed only locally here (that keeps the entitlements in the archive); the export re-signs it.
       - name: Archive
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
           set -o pipefail
           xcodebuild archive \
             -project iOS/QuantiCast.xcodeproj -scheme QuantiCast -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            2>&1 | tee archive.log | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= AD_HOC_CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)"
 
-      - name: Sign for the App Store and upload to TestFlight
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      - name: Make this run's certificate and profiles
         run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>uploadSymbols</key><true/>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-            <key>testFlightInternalTestingOnly</key><false/>
-          </dict></plist>
+          P12_PASSWORD=$(uuidgen); KPASS=$(uuidgen)
+          P12_PASSWORD=$P12_PASSWORD python3 .github/scripts/asc_sign.py setup
+          security create-keychain -p "$KPASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KPASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing/dist.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KPASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/signing/dist.p12"
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep "Apple Distribution"
+
+      - name: Sign for the App Store
+        run: |
+          python3 - <<'EOF'
+          import json, os, plistlib
+          t = os.environ["RUNNER_TEMP"]
+          plistlib.dump({"method": "app-store-connect", "destination": "export", "teamID": os.environ["APPLE_TEAM_ID"],
+                         "signingStyle": "manual", "signingCertificate": "Apple Distribution",
+                         "provisioningProfiles": json.load(open(f"{t}/signing/profiles.json")),
+                         "uploadSymbols": True, "manageAppVersionAndBuildNumber": False}, open(f"{t}/ExportOptions.plist", "wb"))
           EOF
           set -o pipefail
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tee export.log | grep -E "error:|Upload succeeded|Uploaded|EXPORT (SUCCEEDED|FAILED)"
-          echo "Uploaded build $BUILD_NUMBER. It shows in App Store Connect, TestFlight after Apple finishes processing (usually 5 to 30 minutes)."
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            2>&1 | tee export.log | grep -E "error:|EXPORT (SUCCEEDED|FAILED)"
+          # Check every part is signed for distribution and kept its app group
+          mkdir "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa"
+          APP="$RUNNER_TEMP/ipa/Payload/QuantiCast.app"
+          for b in "$APP" "$APP/PlugIns/"*.appex; do
+            codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - > ent.txt || true
+            codesign -dv "$b" 2>&1 | grep -E "^Authority=" | head -1
+            grep -q "group.com.quantisheet.quanticast" ent.txt && echo "ok     $(basename "$b") has the app group" || { echo "::error::$(basename "$b") has no app group after signing"; cat ent.txt; exit 1; }
+          done
+
+      - name: Upload to TestFlight
+        run: |
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa)
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format json > upload.json 2> upload.err || {
+            python3 -c "import json;d=json.load(open('upload.json'));[print('::error title=upload::'+str(e.get('message'))[:600]) for e in d.get('product-errors',[])]" 2>/dev/null
+            head -c 1500 upload.err | tr '\n' ' ' | sed 's/^/::error title=upload::/'; echo; exit 1; }
+          echo "::notice::Uploaded QuantiCast build $BUILD_NUMBER to TestFlight. It shows in App Store Connect after Apple finishes processing (usually 5 to 30 minutes)."
+
+      - if: failure()
+        name: Show what went wrong
+        run: |
+          for f in archive.log export.log; do [ -f "$f" ] && grep -E "error:|Error |failed|FAILED|not found|No profiles|permission" "$f" | sort -u | head -15 | while IFS= read -r l; do echo "::error title=$f::${l:0:400}"; done; done
+          true
 
       - if: always()
         uses: actions/upload-artifact@v4
@@ -101,7 +126,12 @@ jobs:
           path: |
             archive.log
             export.log
+            upload.json
+            upload.err
 
       - if: always()
-        name: Remove the key
-        run: rm -f "$ASC_KEY_PATH"
+        name: Revoke this run's certificate and remove the key
+        run: |
+          [ -f "${ASC_KEY_PATH:-/nonexistent}" ] && python3 .github/scripts/asc_sign.py cleanup || true
+          security delete-keychain "$KEYCHAIN" 2>/dev/null || true
+          rm -rf "$ASC_KEY_PATH" ~/.appstoreconnect "$RUNNER_TEMP/signing"
