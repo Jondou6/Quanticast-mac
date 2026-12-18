@@ -17,7 +17,7 @@ To share it with other Macs it has to be signed with your Apple Developer ID and
 Two workflows in the Actions tab do the signing on GitHub's Macs. Start either with Run workflow, or push a tag.
 
 - **Mac signed release** (tag `mac-v…`): builds the Mac app, signs it and the Safari extension with Developer ID, has Apple notarize it, staples it, and leaves a notarized `QuantiCast.dmg` under the run's Artifacts.
-- **iPhone and iPad to TestFlight** (tag `ios-v…`): builds the app with its Broadcast and Safari extensions on Xcode 26, signs it for the App Store and uploads it to TestFlight. The build number is the run number unless you type one. Signing is automatic through the API key; Xcode makes the certificates, profiles and app group it needs. The app `com.quantisheet.quanticast` must already exist in App Store Connect.
+- **iPhone and iPad to TestFlight** (tag `ios-v…`): builds the app with its Broadcast and Safari extensions on Xcode 26, signs it for the App Store and uploads it to TestFlight. The build number is the run number unless you type one. Each run makes its own Apple Distribution certificate and App Store profiles through the API key and revokes them at the end (uploaded builds are not affected). The app `com.quantisheet.quanticast` must already exist in App Store Connect, and once only, at developer.apple.com, the App Group `group.com.quantisheet.quanticast` must be registered and ticked on `com.quantisheet.quanticast`, `.broadcast` and `.safari` (Apple's API cannot do that part).
 
 Repository secrets (Settings, Secrets and variables, Actions):
 
@@ -30,7 +30,7 @@ Repository secrets (Settings, Secrets and variables, Actions):
 | `MAC_DEVELOPER_ID_P12` | The Developer ID Application certificate and its private key as a `.p12`, base64-encoded on one line | Mac |
 | `MAC_DEVELOPER_ID_P12_PASSWORD` | The password the `.p12` was exported with | Mac |
 
-The key needs Admin so Xcode can create the App Store certificate and profiles by itself. Only the Account Holder can make a Developer ID Application certificate. Without a Mac, make it with openssl:
+The key needs Admin so the workflow can create the App Store certificate and profiles. Only the Account Holder can make a Developer ID Application certificate. Without a Mac, make it with openssl:
 
 ```
 openssl req -new -newkey rsa:2048 -nodes -keyout devid.key -out devid.csr -subj "/CN=QuantiCast Developer ID"
