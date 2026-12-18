@@ -102,7 +102,7 @@ jobs:
           APP="$RUNNER_TEMP/ipa/Payload/QuantiCast.app"
           for b in "$APP" "$APP/PlugIns/"*.appex; do
             codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - > ent.txt || true
-            codesign -dv "$b" 2>&1 | grep -E "^Authority=" | head -1
+            codesign -dvv "$b" 2>&1 | grep -E "^Authority=" | head -1 || true
             grep -q "group.com.quantisheet.quanticast" ent.txt && echo "ok     $(basename "$b") has the app group" || { echo "::error::$(basename "$b") has no app group after signing"; cat ent.txt; exit 1; }
           done
 
