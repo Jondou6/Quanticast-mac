@@ -105,8 +105,8 @@ print(f"Categories: {L['primaryCategory']}, {L['secondaryCategory']}")
 locs = call("GET", f"/v1/appInfos/{info}/appInfoLocalizations")["data"]
 loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
 if loc:
-    patch_attrs("appInfoLocalizations", loc["id"], {"subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}, "subtitle and privacy policy")
-    print(f"Name {loc['attributes'].get('name')!r}, subtitle and privacy policy set")
+    patch_attrs("appInfoLocalizations", loc["id"], {k: L[k] for k in ("name", "subtitle", "privacyPolicyUrl") if L.get(k)}, "name, subtitle and privacy policy")
+    note(f"Name {L.get('name') or loc['attributes'].get('name')!r}, subtitle and privacy policy set")
 else: fail(f"No {L['locale']} app information; the app's primary language may differ")
 
 age = get(f"/v1/appInfos/{info}/ageRatingDeclaration")

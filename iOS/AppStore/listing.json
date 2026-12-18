@@ -1,10 +1,10 @@
 {
-  "name": "QuantiClip",
   "bundleId": "com.quantisheet.quanticast",
   "version": "0.1",
   "locale": "en-US",
+  "name": "QuantiClip",
   "subtitle": "Record, mark up, make guides",
-  "privacyPolicyUrl": "https://github.com/Jondou6/quantisheet-source/blob/main/docs/QUANTICAST_PRIVACY.md",
+  "privacyPolicyUrl": "https://github.com/Jondou6/quantisheet-source/blob/main/docs/QUANTICLIP_PRIVACY.md",
   "supportUrl": "https://quantisheet.com/quanticlip/",
   "marketingUrl": "https://quantisheet.com/quanticlip/",
   "primaryCategory": "PRODUCTIVITY",
