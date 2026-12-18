@@ -36,6 +36,10 @@ def get(path):
         if e.code == 404: return None
         raise
 
+# Yes/no age-rating questions Apple may add; QuantiCast's answer to each is No.
+ALLOW_REQUIRED_FALSE = {"ageRatingDeclarations": ("socialMedia", "messagingAndChat", "userGeneratedContent", "advertising", "ageAssurance",
+    "parentalControls", "healthOrWellnessTopics", "lootBox", "gambling", "unrestrictedWebAccess", "contests")}
+
 def patch_attrs(kind, rid, attrs, what):
     """PATCH, dropping attributes Apple says it doesn't know, so a renamed field can't stop the run."""
     attrs = dict(attrs)
@@ -50,6 +54,17 @@ def patch_attrs(kind, rid, attrs, what):
                     if ptr.startswith("/data/attributes/") and ("UNKNOWN" in err.get("code", "") or "not allowed" in err.get("detail", "").lower()):
                         drop.append(ptr.rsplit("/", 1)[1])
             except ValueError: pass
+            need = []
+            try:
+                for err in json.loads(e.body).get("errors", []):
+                    ptr = (err.get("source") or {}).get("pointer", "")
+                    if err.get("code", "").endswith("ATTRIBUTE.REQUIRED") and ptr.startswith("/data/attributes/"): need.append(ptr.rsplit("/", 1)[1])
+            except ValueError: pass
+            need = [n for n in need if n not in attrs and n in ALLOW_REQUIRED_FALSE.get(kind, ())]
+            if need:
+                warn(f"{what}: Apple also asks for {', '.join(need)}; answering No")
+                for n in need: attrs[n] = False
+                continue
             drop = [d for d in drop if d in attrs]
             if not drop: fail(f"{what}: {e}")
             warn(f"{what}: Apple does not take {', '.join(drop)}; leaving those out")
@@ -103,7 +118,7 @@ if age and age.get("data"):
         "violenceCartoonOrFantasy": none, "violenceRealistic": none, "violenceRealisticProlongedGraphicOrSadistic": none,
         "gambling": False, "unrestrictedWebAccess": False, "lootBox": False, "messagingAndChat": False,
         "parentalControls": False, "ageAssurance": False, "userGeneratedContent": False, "healthOrWellnessTopics": False,
-        "advertising": False, "kidsAgeBand": None}, "age rating")
+        "advertising": False, "socialMedia": False, "kidsAgeBand": None}, "age rating")
     note("Age rating answers set (no objectionable content)")
 else: warn("No age rating declaration found")
 

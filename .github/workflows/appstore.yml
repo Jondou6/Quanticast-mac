@@ -23,7 +23,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: bash iOS/AppStore/shots.sh
+      - name: Make the screenshots ("reuse" in .github/run/appstore keeps the ones already here)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && grep -qi reuse .github/run/appstore && ls iOS/AppStore/screens/iphone/*.png >/dev/null 2>&1; then echo "reusing screenshots"; exit 0; fi
+          bash iOS/AppStore/shots.sh
       - uses: actions/upload-artifact@v4
         with: { name: QuantiCast-App-Store-screenshots, path: iOS/AppStore/screens }
       - name: Keep the pictures on Claude's branch, to look at
