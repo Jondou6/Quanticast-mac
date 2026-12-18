@@ -10,6 +10,8 @@ final class Tour: XCTestCase {
     func testRecordings() {
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 20)); photo("1 record")
         let r = app.staticTexts["Recording sample"]; XCTAssertTrue(r.waitForExistence(timeout: 15), "the sample recording is listed"); let l = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'B' AND label CONTAINS ':0'")).firstMatch; XCTAssertTrue(l.exists && (l.label.contains("0:06") || l.label.contains("0:05")), "with its length: \(l.exists ? l.label : "none") \(app.staticTexts.allElementsBoundByIndex.map(\.label))"); r.tap()
+        XCTAssertTrue(app.buttons["photos"].waitForExistence(timeout: 8), "Save to Photos is offered"); app.buttons["photos"].tap(); XCTAssertTrue(app.descendants(matching: .any)["note"].waitForExistence(timeout: 10), "it says it was saved to Photos"); photo("2a saved")
+        app.staticTexts["Recording sample"].tap()
         let from = app.descendants(matching: .any)["from"].firstMatch; XCTAssertTrue(from.waitForExistence(timeout: 8)); sleep(1); photo("2 player")
         from.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.55, dy: 0)).withOffset(.init(dx: 0, dy: from.frame.midY)))
         let save = app.buttons["share"]; XCTAssertEqual(save.label, "Save trimmed copy"); save.tap(); XCTAssertTrue(app.staticTexts["Recording sample trimmed"].waitForExistence(timeout: 10), "the trimmed copy is listed"); photo("3 trimmed")

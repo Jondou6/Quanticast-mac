@@ -12,20 +12,22 @@ struct RecordView: View {
                 Section {
                     VStack(spacing: 14) {
                         Text(store.live ? "Recording" : "Ready to record").font(.title.weight(.semibold)).foregroundStyle(store.live ? Brand.red : .primary)
-                        Text(store.live ? "Tap Stop, or the red mark at the top of the screen, when you're done." : "Tap Record, then Start Broadcast. It records everything on your screen, in every app, until you stop it.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+                        Text(store.live ? "Tap Stop, or the red mark at the top of the screen, when you're done. The recording then appears here." : "Tap Record, then Start Broadcast. It records everything on your screen, in every app, until you stop it. Then it appears here, ready to save to Photos or share.").multilineTextAlignment(.center).foregroundStyle(.secondary)
                         Text(store.live ? "Stop" : "Record").font(.headline).foregroundStyle(.white).frame(width: 190, height: 54).background(Capsule().fill(Brand.red.gradient)).overlay(Picker().frame(width: 190, height: 54)).accessibilityElement(children: .ignore).accessibilityLabel(store.live ? "Stop" : "Record").accessibilityAddTraits(.isButton).accessibilityIdentifier("record")
                         Label("To add your voice, turn on the microphone in that same box.", systemImage: "mic").font(.footnote).foregroundStyle(.secondary)
                         Label("Phone and FaceTime calls don't share their sound, and some apps hide protected video.", systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
-                Section(store.recordings.isEmpty ? "" : "Recordings") {
+                Section { if let n = store.note { Label(n, systemImage: "checkmark.circle.fill").foregroundStyle(.green).accessibilityIdentifier("note") } }
+                Section {
                     ForEach(store.recordings) { r in
                         Button { open = r } label: { HStack { Image(systemName: "play.rectangle.fill").font(.title2).foregroundStyle(Brand.red); VStack(alignment: .leading, spacing: 2) { Text(r.name).foregroundStyle(Color.primary); Text("\(Plan.clock(r.seconds))  ·  \(ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file))").font(.footnote).foregroundStyle(.secondary) }; Spacer() } }
-                            .swipeActions { Button("Delete", role: .destructive) { store.delete(r.url) }; Button("Share") { store.sharing = .init(items: [r.url]) }.tint(.blue) }
+                            .swipeActions { Button("Delete", role: .destructive) { store.delete(r.url) }; Button("Share") { store.sharing = .init(items: [r.url]) }.tint(.blue); Button("Photos") { store.saveToPhotos(r.url) }.tint(.green) }
                     }
-                }
+                } header: { Text("Recordings") } footer: { Text(store.recordings.isEmpty ? "Your recordings appear here. They're also in the Files app, under On My iPhone, QuantiCast." : "Also in the Files app, under On My iPhone, QuantiCast. Swipe left on one to save or share it.") }
             }
             .navigationTitle("QuantiCast").refreshable { store.refresh() }.sheet(item: $open) { PlayView(r: $0).environmentObject(store) }
+            .onChange(of: store.opened) { _, r in if let r { open = r; store.opened = nil } }.onChange(of: store.note) { _, n in if n != nil { Task { try? await Task.sleep(nanoseconds: 4_000_000_000); store.note = nil } } }
         }
     }
     /// Apple's own button: only it can start a recording of the whole screen.
@@ -54,7 +56,8 @@ struct PlayView: View {
                 VideoPlayer(player: player).clipShape(RoundedRectangle(cornerRadius: 12))
                 TrimBar(length: r.seconds, a: $a, b: $b, snap: { movie?.snap($0) ?? $0 }) { t in player.pause(); player.seek(to: CMTime(seconds: t, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }.frame(height: 48)
                 Text(cut ? "Keeping \(Plan.clock(a)) to \(Plan.clock(b))" : "Drag the red handles to trim").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                HStack { Button("Delete", role: .destructive) { player.pause(); store.delete(r.url); dismiss() }.buttonStyle(Pill()); Button(busy ? "Saving…" : cut ? "Save trimmed copy" : "Share", action: go).buttonStyle(Pill(primary: true)).disabled(busy).accessibilityIdentifier("share") }
+                if !cut { Button("Save to Photos") { player.pause(); store.saveToPhotos(r.url); dismiss() }.buttonStyle(Pill(primary: true)).accessibilityIdentifier("photos") }
+                HStack { Button("Delete", role: .destructive) { player.pause(); store.delete(r.url); dismiss() }.buttonStyle(Pill()); Button(busy ? "Saving…" : cut ? "Save trimmed copy" : "Share", action: go).buttonStyle(Pill(primary: !cut ? false : true)).disabled(busy).accessibilityIdentifier("share") }
             }.padding().navigationTitle(r.name).navigationBarTitleDisplayMode(.inline).toolbar { Button("Done") { dismiss() } }
         }
         .onAppear { movie = Movie(r.url); b = r.seconds; player.replaceCurrentItem(with: AVPlayerItem(url: r.url)) }.onDisappear { player.pause() }
