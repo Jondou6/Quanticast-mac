@@ -24,9 +24,9 @@ struct RecordView: View {
                         Button { open = r } label: { HStack { Image(systemName: "play.rectangle.fill").font(.title2).foregroundStyle(Brand.red); VStack(alignment: .leading, spacing: 2) { Text(r.name).foregroundStyle(Color.primary); Text("\(Plan.clock(r.seconds))  ·  \(ByteCountFormatter.string(fromByteCount: r.bytes, countStyle: .file))").font(.footnote).foregroundStyle(.secondary) }; Spacer() } }
                             .swipeActions { Button("Delete", role: .destructive) { store.delete(r.url) }; Button("Share") { store.sharing = .init(items: [r.url]) }.tint(.blue); Button("Photos") { store.saveToPhotos(r.url) }.tint(.green) }
                     }
-                } header: { Text("Recordings") } footer: { Text(store.recordings.isEmpty ? "Your recordings appear here. They're also in the Files app, under On My iPhone, QuantiCast." : "Also in the Files app, under On My iPhone, QuantiCast. Swipe left on one to save or share it.") }
+                } header: { Text("Recordings") } footer: { Text(store.recordings.isEmpty ? "Your recordings appear here. They're also in the Files app, under On My iPhone, QuantiClip." : "Also in the Files app, under On My iPhone, QuantiClip. Swipe left on one to save or share it.") }
             }
-            .navigationTitle("QuantiCast").refreshable { store.refresh() }.sheet(item: $open) { PlayView(r: $0).environmentObject(store) }
+            .navigationTitle("QuantiClip").refreshable { store.refresh() }.sheet(item: $open) { PlayView(r: $0).environmentObject(store) }
             .onChange(of: store.opened) { _, r in if let r { open = r; store.opened = nil } }.onChange(of: store.note) { _, n in if n != nil { Task { try? await Task.sleep(nanoseconds: 4_000_000_000); store.note = nil } } }
         }
     }

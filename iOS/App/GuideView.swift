@@ -18,7 +18,7 @@ struct GuideView: View {
                         Image(systemName: "list.number").font(.system(size: 54, weight: .light)).foregroundStyle(Brand.red); Text("Make a step-by-step guide").font(.title2.weight(.semibold))
                         Text("Take a screenshot at each step of your task. Then choose them here, in order, tap each one where people should tap, and say what to do.").multilineTextAlignment(.center).foregroundStyle(.secondary); add("Choose screenshots").buttonStyle(Pill(primary: true))
                     }.frame(maxWidth: .infinity).padding(.vertical, 14) }
-                    Section { Label { Text("For websites, the QuantiCast extension makes the steps by itself as you tap. Turn it on in Settings, Apps, Safari, Extensions.") } icon: { Image(systemName: "safari").foregroundStyle(Brand.red) }.font(.subheadline) }
+                    Section { Label { Text("For websites, the QuantiClip extension makes the steps by itself as you tap. Turn it on in Settings, Apps, Safari, Extensions.") } icon: { Image(systemName: "safari").foregroundStyle(Brand.red) }.font(.subheadline) }
                 } else {
                     Section { TextField("Title", text: $store.title).font(.title2.weight(.bold)).accessibilityIdentifier("title") } footer: { Text("Tap a picture to mark the spot to tap. Hold a step and drag to move it.") }
                     ForEach(Array(store.steps.enumerated()), id: \.element.id) { i, s in

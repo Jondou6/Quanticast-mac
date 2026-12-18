@@ -6,7 +6,11 @@ cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null || brew install -q xcodegen; xcodegen -q
 pick() { xcrun simctl list devices available -j | python3 -c "
 import json,sys; d=json.load(sys.stdin)['devices']
-rs=sorted([k for k in d if 'iOS' in k], key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')], reverse=True)
+# Runtime ids look like com.apple.CoreSimulator.SimRuntime.iOS-27-0; skip any other key that merely contains 'iOS'
+# (for example one ending in 'iPhone19'), which crashed with: ValueError: invalid literal for int() ... 'iPhone19'.
+import re
+def ver(k): return tuple(int(x) for x in re.findall(r'\d+', k.split('SimRuntime.iOS-', 1)[1]))
+rs=sorted([k for k in d if 'SimRuntime.iOS-' in k and re.match(r'\d', k.split('SimRuntime.iOS-', 1)[1])], key=ver, reverse=True)
 for pre in sys.argv[1:]:
   for k in rs:
     for x in d[k]:

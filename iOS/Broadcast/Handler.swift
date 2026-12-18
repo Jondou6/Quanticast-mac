@@ -7,7 +7,7 @@ final class Handler: RPBroadcastSampleHandler {
     private var writer: PhoneWriter?, shared: UserDefaults?, samples = 0
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         shared = UserDefaults(suiteName: "group.com.quantisheet.quanticast")
-        guard let g = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") else { return fail("QuantiCast can't reach its storage. Reinstalling the app usually helps.") }
+        guard let g = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.quantisheet.quanticast") else { return fail("QuantiClip can't reach its storage. Reinstalling the app usually helps.") }
         let d = g.appendingPathComponent("Recordings", isDirectory: true); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         let name = Files.stamp("Recording"); writer = PhoneWriter(folder: d, name: name); shared?.set(name + ".mp4", forKey: "live"); note("recording", nil)
     }

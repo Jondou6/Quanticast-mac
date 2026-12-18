@@ -69,7 +69,7 @@ final class Store: ObservableObject {
     let base: URL
     /// Where iOS's recording helper writes. Finished recordings move to `library`.
     var videos: URL { base.appendingPathComponent("Recordings", isDirectory: true) }
-    /// The app's own Recordings folder: the Files app shows it under On My iPhone, QuantiCast.
+    /// The app's own Recordings folder: the Files app shows it under On My iPhone, QuantiClip.
     let library = URL.documentsDirectory.appendingPathComponent("Recordings", isDirectory: true)
     private var seen = Set<URL>(), first = true
     var fromSafari: URL { base.appendingPathComponent("Inbox", isDirectory: true) }
@@ -119,7 +119,7 @@ final class Store: ObservableObject {
     }
     func saveToPhotos(_ u: URL) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
-            guard s == .authorized || s == .limited else { Task { @MainActor in self.problem = "QuantiCast isn't allowed to add to Photos. Turn it on in Settings, Apps, QuantiCast, Photos." }; return }
+            guard s == .authorized || s == .limited else { Task { @MainActor in self.problem = "QuantiClip isn't allowed to add to Photos. Turn it on in Settings, Apps, QuantiClip, Photos." }; return }
             PHPhotoLibrary.shared().performChanges({ _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: u) }) { ok, e in Task { @MainActor in if ok { self.note = "Saved to Photos" } else { self.problem = "It couldn't be saved to Photos. \(e?.localizedDescription ?? "")" } } }
         }
     }

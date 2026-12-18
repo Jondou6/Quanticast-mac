@@ -15,7 +15,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: QuantiCast
+        CFBundleDisplayName: QuantiClip
+        CFBundleName: QuantiClip
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -24,7 +25,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        NSPhotoLibraryAddUsageDescription: QuantiCast saves the recordings and pictures you choose to your photo library.
+        NSPhotoLibraryAddUsageDescription: QuantiClip saves the recordings and pictures you choose to your photo library.
         CFBundleURLTypes: [{ CFBundleURLName: com.quantisheet.quanticast, CFBundleURLSchemes: [quanticast] }]
   Broadcast:
     type: app-extension
@@ -36,7 +37,8 @@ targets:
     info:
       path: Broadcast/Info.plist
       properties:
-        CFBundleDisplayName: QuantiCast
+        CFBundleDisplayName: QuantiClip
+        CFBundleName: QuantiClip
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension: { NSExtensionPointIdentifier: com.apple.broadcast-services-upload, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Handler, RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer }
@@ -52,7 +54,8 @@ targets:
     info:
       path: Safari/Info.plist
       properties:
-        CFBundleDisplayName: QuantiCast
+        CFBundleDisplayName: QuantiClip
+        CFBundleName: QuantiClip
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension: { NSExtensionPointIdentifier: com.apple.Safari.web-extension, NSExtensionPrincipalClass: SafariHandler }
