@@ -53,6 +53,9 @@ jobs:
           cd iOS && xcodegen -q
           echo "Version $(grep -o 'MARKETING_VERSION: "[^"]*"' project.yml), build $BUILD_NUMBER"
 
+      # The archive is signed only locally (with its entitlements): automatic signing at this
+      # step would want a development profile, which needs a registered device. The export
+      # below re-signs it for the App Store with cloud-managed certificates through the API key.
       - name: Archive
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -67,7 +70,8 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= AD_HOC_CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee archive.log | grep -E "error:|warning: .*(sign|provision)|ARCHIVE (SUCCEEDED|FAILED)"
 
       - name: Sign for the App Store and upload to TestFlight
@@ -76,12 +80,12 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          opts() { cat > "$RUNNER_TEMP/$1.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>$1</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -89,13 +93,24 @@ jobs:
             <key>testFlightInternalTestingOnly</key><false/>
           </dict></plist>
           EOF
-          set -o pipefail
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+          }
+          export_as() { opts "$1"; xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/QuantiCast.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/$1.plist" \
+            -exportPath "$RUNNER_TEMP/$1" -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tee export.log | grep -E "error:|Upload succeeded|Uploaded|EXPORT (SUCCEEDED|FAILED)"
-          echo "Uploaded build $BUILD_NUMBER. It shows in App Store Connect, TestFlight after Apple finishes processing (usually 5 to 30 minutes)."
+            2>&1 | tee -a export.log | grep -E "error:|Upload succeeded|Uploaded|EXPORT (SUCCEEDED|FAILED)"; }
+          set -o pipefail
+          # First sign into a local .ipa and check every part kept its app group, then upload.
+          export_as export
+          mkdir "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa"
+          APP="$RUNNER_TEMP/ipa/Payload/QuantiCast.app"
+          for b in "$APP" "$APP/PlugIns/"*.appex; do
+            codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - > ent.txt || true
+            codesign -dv "$b" 2>&1 | grep -E "^Authority=" | head -1
+            grep -q "group.com.quantisheet.quanticast" ent.txt && echo "ok     $(basename "$b") has the app group" || { echo "::error::$(basename "$b") lost the app group after signing"; cat ent.txt; exit 1; }
+          done
+          export_as upload
+          echo "::notice::Uploaded build $BUILD_NUMBER to TestFlight. It shows in App Store Connect after Apple finishes processing (usually 5 to 30 minutes)."
 
       - if: failure()
         name: Show what went wrong
