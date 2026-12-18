@@ -1,0 +1,44 @@
+#!/bin/bash
+# Makes the App Store screenshots: runs the tour on a 6.9" iPhone and a 13" iPad simulator with made-up
+# content and a clean status bar, and keeps pictures 1, 2, 5 and 7 in iOS/AppStore/screens/{iphone,ipad}.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v xcodegen >/dev/null || brew install -q xcodegen; xcodegen -q
+pick() { xcrun simctl list devices available -j | python3 -c "
+import json,sys; d=json.load(sys.stdin)['devices']
+rs=sorted([k for k in d if 'iOS' in k], key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')], reverse=True)
+for pre in sys.argv[1:]:
+  for k in rs:
+    for x in d[k]:
+      if x['name'].startswith(pre): print(x['udid'], x['name'].replace(' ','_')); sys.exit()
+sys.exit('no simulator for '+' or '.join(sys.argv[1:]))" "$@"; }
+read P PN <<<"$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max')"; read T TN <<<"$(pick 'iPad Pro 13-inch' 'iPad Pro (13-inch)')"
+echo "iPhone: $PN  iPad: $TN"
+D=$(mktemp -d)
+xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$P" -derivedDataPath "$D" CODE_SIGNING_ALLOWED=NO > shots-build.log 2>&1 || { grep -E "error:" shots-build.log | sort -u | head -20; exit 1; }
+rm -rf AppStore/screens; mkdir -p AppStore/screens/iphone AppStore/screens/ipad
+for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
+  xcrun simctl boot "$U" 2>/dev/null || true; xcrun simctl bootstatus "$U" -b >/dev/null
+  xcrun simctl status_bar "$U" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  xcrun simctl ui "$U" appearance light || true
+  ok=0; for n in 1 2 3; do
+    xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$U" -derivedDataPath "$D" -resultBundlePath "$D/$K-$n.xcresult" > "shots-$K.log" 2>&1 && { ok=1; break; }
+    grep -q "Test Case" "shots-$K.log" && break; sleep 5; done
+  [ $ok = 1 ] || { echo "::warning::The $K tour did not pass fully; using the pictures it took"; grep -E "error:|failed" "shots-$K.log" | head -5 || true; }
+  out="$D/att-$K"; xcrun xcresulttool export attachments --path "$D/$K-$n.xcresult" --output-path "$out" >/dev/null
+  python3 - "$out" "AppStore/screens/$K" <<'PY'
+import json, sys, shutil, pathlib
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+want = {"1 record": "1-record", "2 player": "2-trim", "5 markup": "3-markup", "7 guide": "4-guide"}
+found = {}
+for t in json.load(open(src / "manifest.json")):
+    for a in t.get("attachments", []):
+        name = a.get("suggestedHumanReadableName", "")
+        for k, v in want.items():
+            if name.startswith(k + "_") or name.startswith(k + ".") or name == k: found[v] = src / a["exportedFileName"]
+for v, f in sorted(found.items()): shutil.copy(f, dst / f"{v}.png")
+missing = sorted(set(want.values()) - set(found)); print("missing:", missing) if missing else None
+PY
+  for f in AppStore/screens/$K/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf $2" "}')"; done
+done
+n1=$(ls AppStore/screens/iphone | wc -l); n2=$(ls AppStore/screens/ipad | wc -l); echo "iPhone $n1, iPad $n2 pictures"; [ "$n1" -ge 3 ] && [ "$n2" -ge 3 ]
