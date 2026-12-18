@@ -18,7 +18,8 @@ iconutil -c icns dist/icon.iconset -o "$APP/Contents/Resources/QuantiCast.icns";
 EXT="$APP/Contents/PlugIns/QuantiCast Safari.appex"; mkdir -p "$EXT/Contents/MacOS" "$EXT/Contents/Resources" .build/safari; PARTS=()
 for a in $( [ ${#ARCH[@]} -gt 0 ] && echo arm64 x86_64 || uname -m ); do xcrun swiftc -O -swift-version 5 -parse-as-library -application-extension -module-name QuantiCastSafari -target $a-apple-macos14.0 Support/Safari/Handler.swift -Xlinker -e -Xlinker _NSExtensionMain -o .build/safari/$a 2>&1 | tee -a "$LOG" | grep -E "error:" || true; PARTS+=(.build/safari/$a); done
 lipo -create "${PARTS[@]}" -output "$EXT/Contents/MacOS/QuantiCast Safari"; cp Support/Safari/Info-mac.plist "$EXT/Contents/Info.plist"; cp -R Support/Safari/Resources/ "$EXT/Contents/Resources/"
-codesign --force --options runtime --entitlements Support/Safari/Safari-mac.entitlements --sign "${SIGN:--}" "$EXT"
-codesign --force --options runtime --entitlements Support/QuantiCast.entitlements --sign "${SIGN:--}" "$APP"
+TS=(); [ -n "${SIGN:-}" ] && TS=(--timestamp)  # notarization needs a secure timestamp
+codesign --force --options runtime ${TS[@]+"${TS[@]}"} --entitlements Support/Safari/Safari-mac.entitlements --sign "${SIGN:--}" "$EXT"
+codesign --force --options runtime ${TS[@]+"${TS[@]}"} --entitlements Support/QuantiCast.entitlements --sign "${SIGN:--}" "$APP"
 mkdir dist/dmg; cp -R "$APP" dist/dmg/; ln -s /Applications dist/dmg/Applications; hdiutil create -quiet -volname QuantiCast -srcfolder dist/dmg -format UDZO dist/QuantiCast.dmg; rm -rf dist/dmg
 echo; echo "Done: dist/QuantiCast.dmg"; open dist 2>/dev/null || true

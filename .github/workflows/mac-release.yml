@@ -1,0 +1,113 @@
+# Signs the Mac app (and the Safari extension inside it) with the Developer ID certificate,
+# has Apple notarize it, and staples the ticket, so it opens on any Mac without warnings.
+# Run it from the Actions tab (Mac signed release, Run workflow), or push a tag like mac-v0.3.
+# Secrets it needs are listed in README.md, "Signing and TestFlight".
+name: Mac signed release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['mac-v*']
+permissions:
+  contents: read
+concurrency: { group: mac-release, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      KEYCHAIN: ${{ runner.temp }}/signing.keychain-db
+      ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are there
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MAC_DEVELOPER_ID_P12: ${{ secrets.MAC_DEVELOPER_ID_P12 }}
+          MAC_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          miss=0
+          for n in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 MAC_DEVELOPER_ID_P12 MAC_DEVELOPER_ID_P12_PASSWORD; do
+            [ -n "${!n}" ] || { echo "::error::Missing repository secret $n"; miss=1; }
+          done
+          exit $miss
+
+      - name: Put the Developer ID certificate in a throwaway keychain
+        env:
+          MAC_DEVELOPER_ID_P12: ${{ secrets.MAC_DEVELOPER_ID_P12 }}
+          MAC_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          KPASS=$(uuidgen)
+          echo "$MAC_DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/devid.p12"
+          security create-keychain -p "$KPASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KPASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/devid.p12" -k "$KEYCHAIN" -P "$MAC_DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KPASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/devid.p12"
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | grep "($APPLE_TEAM_ID)" | head -1 | sed -E 's/.*"(.*)".*/\1/')
+          [ -n "$IDENTITY" ] || { echo "::error::No 'Developer ID Application' certificate for team $APPLE_TEAM_ID in MAC_DEVELOPER_ID_P12"; security find-identity -v -p codesigning "$KEYCHAIN"; exit 1; }
+          echo "Signing as: $IDENTITY"
+          echo "SIGN=$IDENTITY" >> "$GITHUB_ENV"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+
+      - name: Build and sign
+        run: bash build.command
+
+      - name: Check the signature
+        run: |
+          APP=dist/QuantiCast.app
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp|flags"
+          codesign -dv "$APP/Contents/PlugIns/QuantiCast Safari.appex" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp"
+
+      - name: Notarize and staple the app
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          ditto -c -k --keepParent dist/QuantiCast.app dist/QuantiCast.zip
+          xcrun notarytool submit dist/QuantiCast.zip --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-app.json
+          ID=$(python3 -c "import json;print(json.load(open('notary-app.json'))['id'])")
+          xcrun notarytool log "$ID" --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" notary-app-log.json || true
+          python3 -c "import json,sys;s=json.load(open('notary-app.json'))['status'];print('status',s);sys.exit(s!='Accepted')"
+          xcrun stapler staple dist/QuantiCast.app
+          rm dist/QuantiCast.zip
+
+      - name: Make, sign, notarize and staple the .dmg
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          rm -f dist/QuantiCast.dmg; mkdir dist/dmg; cp -R dist/QuantiCast.app dist/dmg/; ln -s /Applications dist/dmg/Applications
+          hdiutil create -quiet -volname QuantiCast -srcfolder dist/dmg -format UDZO dist/QuantiCast.dmg; rm -rf dist/dmg
+          codesign --force --timestamp --sign "$SIGN" dist/QuantiCast.dmg
+          xcrun notarytool submit dist/QuantiCast.dmg --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-dmg.json
+          python3 -c "import json,sys;s=json.load(open('notary-dmg.json'))['status'];print('status',s);sys.exit(s!='Accepted')"
+          xcrun stapler staple dist/QuantiCast.dmg
+          xcrun stapler validate dist/QuantiCast.dmg
+          spctl -a -vvv -t install dist/QuantiCast.dmg
+          spctl -a -vvv -t exec dist/QuantiCast.app
+          shasum -a 256 dist/QuantiCast.dmg | tee dist/QuantiCast.dmg.sha256
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantiCast-Mac-signed
+          path: |
+            dist/QuantiCast.dmg
+            dist/QuantiCast.dmg.sha256
+            build.log
+            notary-*.json
+
+      - if: always()
+        name: Remove the keychain and key
+        run: |
+          security delete-keychain "$KEYCHAIN" 2>/dev/null || true
+          rm -f "$ASC_KEY_PATH"

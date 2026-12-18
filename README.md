@@ -12,6 +12,36 @@ That makes `dist/QuantiCast.dmg` and opens its folder. Drag QuantiCast to Applic
 To share it with other Macs it has to be signed with your Apple Developer ID and notarized:
 `SIGN="Developer ID Application: Your Name (TEAMID)" ./build.command`, then `xcrun notarytool submit`.
 
+## Signing and TestFlight (on GitHub, no Mac needed)
+
+Two workflows in the Actions tab do the signing on GitHub's Macs. Start either with Run workflow, or push a tag.
+
+- **Mac signed release** (tag `mac-v…`): builds the Mac app, signs it and the Safari extension with Developer ID, has Apple notarize it, staples it, and leaves a notarized `QuantiCast.dmg` under the run's Artifacts.
+- **iPhone and iPad to TestFlight** (tag `ios-v…`): builds the app with its Broadcast and Safari extensions on Xcode 26, signs it for the App Store and uploads it to TestFlight. The build number is the run number unless you type one. Signing is automatic through the API key; Xcode makes the certificates, profiles and app group it needs. The app `com.quantisheet.quanticast` must already exist in App Store Connect.
+
+Repository secrets (Settings, Secrets and variables, Actions):
+
+| Secret | What goes in it | Used by |
+|---|---|---|
+| `APPLE_TEAM_ID` | The 10-character Team ID (developer.apple.com, Membership) | both |
+| `ASC_KEY_ID` | Key ID of an App Store Connect API key (Users and Access, Integrations, Team Keys) with the **Admin** role | both |
+| `ASC_ISSUER_ID` | Issuer ID shown above that list of keys | both |
+| `ASC_KEY_P8` | The whole text of the downloaded `AuthKey_XXXX.p8`, including the BEGIN and END lines | both |
+| `MAC_DEVELOPER_ID_P12` | The Developer ID Application certificate and its private key as a `.p12`, base64-encoded on one line | Mac |
+| `MAC_DEVELOPER_ID_P12_PASSWORD` | The password the `.p12` was exported with | Mac |
+
+The key needs Admin so Xcode can create the App Store certificate and profiles by itself. Only the Account Holder can make a Developer ID Application certificate. Without a Mac, make it with openssl:
+
+```
+openssl req -new -newkey rsa:2048 -nodes -keyout devid.key -out devid.csr -subj "/CN=QuantiCast Developer ID"
+# Upload devid.csr at developer.apple.com, Certificates, +, Developer ID Application (G2 Sub-CA). Download developerID_application.cer.
+openssl x509 -inform DER -in developerID_application.cer -out devid.pem
+openssl pkcs12 -export -legacy -inkey devid.key -in devid.pem -out devid.p12 -passout pass:CHOOSE_A_PASSWORD   # drop -legacy if openssl says it is unknown
+base64 -w0 devid.p12   # on a Mac: base64 -i devid.p12 | tr -d '\n'
+```
+
+Then delete `devid.key` and `devid.p12` from that computer, or keep them somewhere safe.
+
 ## First start
 
 macOS asks to allow screen recording, then wants QuantiCast reopened, and asks for the microphone. Guide also asks for Accessibility, which lets it read button names; without it you write the step names yourself. Without a signing identity macOS can ask again after each new build.
