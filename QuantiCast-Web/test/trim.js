@@ -1,5 +1,5 @@
 // node test/trim.js — trims real Chrome recordings with mp4.js and checks that the sound comes through.
-// The recordings are short MediaRecorder MP4s, made the way QuantiCast records (2 second pieces): VP9 + Opus,
+// The recordings are short MediaRecorder MP4s, made the way QuantiClip records (2 second pieces): VP9 + Opus,
 // H.264 + Opus with the sound track first, and H.264 + AAC.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');

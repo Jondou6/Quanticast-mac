@@ -1,4 +1,4 @@
-# Makes the three web editions from one source: out/QuantiCast.html (one file), out/site (for a web server), out/extension (for Chrome).
+# Makes the three web editions from one source: out/QuantiClip.html (one file), out/site (for a web server), out/extension (for Chrome).
 import base64,io,os,re,shutil,urllib.parse
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -8,7 +8,7 @@ for f,w in(('Regular',400),('SemiBold',600)):
     t=TTFont(f'Inter-{f}.ttf'); o=subset.Options(); o.layout_features=['kern','tnum','calt']; s=subset.Subsetter(o); s.populate(unicodes=list(range(32,127))+list(range(160,384))+[0x2013,0x2014,0x2018,0x2019,0x201c,0x201d,0x2022,0x2026,0x2190,0x2191,0x2192,0x2193,0xd7]); s.subset(t); t.flavor='woff2'; b=io.BytesIO(); t.save(b); css+="@font-face{font-family:Inter;font-weight:%d;src:url(data:font/woff2;base64,%s)}\n"%(w,base64.b64encode(b.getvalue()).decode())
 logo=open('logo.svg').read().strip(); s=open('src.html').read(); m=open('mp4.js').read()
 for a,b in(('/*LOGO*/',logo),('/*ICON*/',urllib.parse.quote(logo))): assert s.count(a)==1; s=s.replace(a,b)
-shutil.rmtree('out',ignore_errors=True); os.makedirs('out/site'); open('out/QuantiCast.html','w').write(s.replace('/*FONTS*/',css).replace('/*MP4*/',m))
+shutil.rmtree('out',ignore_errors=True); os.makedirs('out/site'); open('out/QuantiClip.html','w').write(s.replace('/*FONTS*/',css).replace('/*MP4*/',m))
 style=re.search(r'<style>\n(.*?)</style>',s,re.S); app=re.search(r"<script>\n(\{\n'use strict'.*?)</script></body>",s,re.S).group(1)
 page=s.replace(style.group(0),'<link rel="stylesheet" href="style.css">'); page=page[:page.index('<script>\n')]+'<script src="mp4.js"></script>\n<script src="app.js"></script></body></html>\n'; page=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n','',page)
 assert '<style' not in page and not re.search(r'<script>',page)

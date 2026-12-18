@@ -1,8 +1,8 @@
-# QuantiCast on the web
+# QuantiClip on the web (formerly QuantiCast)
 
 One source, five editions. `python3 build.py` (needs fonttools, brotli, Pillow) writes:
 
-- `out/QuantiCast.html`: one file, opens by double-click in Chrome
+- `out/QuantiClip.html`: one file, opens by double-click in Chrome
 - `out/site`: for a web server. Publishing notes and headers are in `sitenotes`
 - `out/edge` and `out/safari`: the same extension for Edge and Safari. Safari's goes inside the Mac and iPhone apps: copy it to `Support/Safari/Resources` in the quanticast-mac repository
 - `out/extension`: for Chrome. Load with chrome://extensions, Developer mode, Load unpacked

@@ -4,5 +4,5 @@ async function draw() { const g = (await chrome.storage.session.get('guide')).gu
 $('snap').onclick = () => tell('snap').then(close, () => fail('Chrome doesn\'t allow a picture of this page. Choose Record the screen, then Snap, to capture a window instead.'));
 const SAFARI = location.protocol === 'safari-web-extension:'; if (SAFARI) $('record').textContent = 'Record with the app';
 $('record').onclick = () => tell('open', { hash: 'record' }).then(close); $('stop').onclick = () => tell('stop').then(close); $('pause').onclick = () => tell('pause'); $('undo').onclick = () => tell('undo');
-$('guide').onclick = async () => { chrome.runtime.sendMessage({ k: 'want' }); const had = await chrome.permissions.contains(ALL); if (await chrome.permissions.request(ALL)) { if (had) await tell('start'); close(); } else fail('QuantiCast needs that permission to see clicks and take the pictures.'); };
+$('guide').onclick = async () => { chrome.runtime.sendMessage({ k: 'want' }); const had = await chrome.permissions.contains(ALL); if (await chrome.permissions.request(ALL)) { if (had) await tell('start'); close(); } else fail('QuantiClip needs that permission to see clicks and take the pictures.'); };
 chrome.storage.onChanged.addListener((c, area) => { if (area === 'session') draw(); }); draw();

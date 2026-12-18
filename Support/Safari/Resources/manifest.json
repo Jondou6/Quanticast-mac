@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "QuantiCast",
-  "version": "1.0.0",
+  "name": "QuantiClip",
+  "version": "1.1.0",
   "description": "Record your screen, take and mark up screenshots, and turn clicks into step-by-step guides. Nothing is uploaded.",
   "icons": {
     "48": "icons/48.png",
@@ -9,7 +9,7 @@
     "512": "icons/512.png"
   },
   "action": {
-    "default_title": "QuantiCast",
+    "default_title": "QuantiClip",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/16.png",
