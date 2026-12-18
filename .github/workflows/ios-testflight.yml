@@ -80,7 +80,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KPASS" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/signing/dist.p12"
-          security find-identity -v -p codesigning "$KEYCHAIN" | grep "Apple Distribution"
+          security find-identity -v -p codesigning "$KEYCHAIN" | grep "Apple Distribution" || { echo "::error::The new Apple Distribution certificate is not usable in the keychain"; security find-identity -v "$KEYCHAIN"; exit 1; }
 
       - name: Sign for the App Store
         run: |
@@ -97,25 +97,37 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             2>&1 | tee export.log | grep -E "error:|EXPORT (SUCCEEDED|FAILED)"
           # Check every part is signed for distribution and kept its app group
+          ls "$RUNNER_TEMP"/export/*.ipa >/dev/null || { echo "::error::The export made no .ipa"; exit 1; }
           mkdir "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa"
           APP="$RUNNER_TEMP/ipa/Payload/QuantiCast.app"
           for b in "$APP" "$APP/PlugIns/"*.appex; do
             codesign -d --entitlements - --xml "$b" 2>/dev/null | plutil -p - > ent.txt || true
-            codesign -dv "$b" 2>&1 | grep -E "^Authority=" | head -1
+            codesign -dvv "$b" 2>&1 | grep -E "^Authority=" | head -1 || true
             grep -q "group.com.quantisheet.quanticast" ent.txt && echo "ok     $(basename "$b") has the app group" || { echo "::error::$(basename "$b") has no app group after signing"; cat ent.txt; exit 1; }
           done
 
       - name: Upload to TestFlight
         run: |
+          echo "::notice::Signed .ipa is ready; every part kept the app group. Uploading."
           IPA=$(ls "$RUNNER_TEMP"/export/*.ipa)
-          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format json > upload.json 2> upload.err || {
-            python3 -c "import json;d=json.load(open('upload.json'));[print('::error title=upload::'+str(e.get('message'))[:600]) for e in d.get('product-errors',[])]" 2>/dev/null
-            head -c 1500 upload.err | tr '\n' ' ' | sed 's/^/::error title=upload::/'; echo; exit 1; }
+          set +e
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" > upload.out 2>&1
+          rc=$?; set -e
+          if [ $rc != 0 ]; then
+            grep -vE "^\s*$" upload.out | grep -iE "error|fail|invalid|reason|message|already|ITMS|=" | cut -c1-500 | head -25 | while IFS= read -r l; do echo "::error title=upload::$l"; done
+            tail -c 1200 upload.out | tr '\n' ' ' | sed 's/^/::error title=upload (end of output)::/'; echo
+            exit 1
+          fi
+          tail -5 upload.out
           echo "::notice::Uploaded QuantiCast build $BUILD_NUMBER to TestFlight. It shows in App Store Connect after Apple finishes processing (usually 5 to 30 minutes)."
 
       - if: failure()
         name: Show what went wrong
         run: |
+          [ -d "$RUNNER_TEMP/QuantiCast.xcarchive" ] && echo "::error::Reached: archive done" || echo "::error::Stopped before the archive was made"
+          [ -f "$RUNNER_TEMP/signing/profiles.json" ] && echo "::error::Reached: certificate and profiles made" || true
+          ls "$RUNNER_TEMP"/export/*.ipa >/dev/null 2>&1 && echo "::error::Reached: signed .ipa made" || true
+          [ -f upload.out ] && echo "::error::Reached: upload tried" || true
           for f in archive.log export.log; do [ -f "$f" ] && grep -E "error:|Error |failed|FAILED|not found|No profiles|permission" "$f" | sort -u | head -15 | while IFS= read -r l; do echo "::error title=$f::${l:0:400}"; done; done
           true
 
@@ -126,8 +138,7 @@ jobs:
           path: |
             archive.log
             export.log
-            upload.json
-            upload.err
+            upload.out
 
       - if: always()
         name: Revoke this run's certificate and remove the key
