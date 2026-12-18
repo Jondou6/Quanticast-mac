@@ -20,7 +20,7 @@ read P PN <<<"$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max' 'iPhone 18 Pro Max'
 echo "iPhone: $PN  iPad: $TN"
 D=$(mktemp -d)
 xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$P" -derivedDataPath "$D" CODE_SIGNING_ALLOWED=NO > shots-build.log 2>&1 || { grep -E "error:" shots-build.log | sort -u | head -20; exit 1; }
-rm -rf AppStore/screens; mkdir -p AppStore/screens/iphone AppStore/screens/ipad
+rm -rf AppStore/screens AppStore/tour; mkdir -p AppStore/screens/iphone AppStore/screens/ipad
 for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
   xcrun simctl boot "$U" 2>/dev/null || true; xcrun simctl bootstatus "$U" -b >/dev/null
   # The tour taps Save to Photos; without this grant the permission alert blocks the tour (Sample button, guide steps) and only "1 record" is captured.
@@ -30,8 +30,10 @@ for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
   ok=0; for n in 1 2 3; do
     xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$U" -derivedDataPath "$D" -resultBundlePath "$D/$K-$n.xcresult" > "shots-$K.log" 2>&1 && { ok=1; break; }
     grep -q "Test Case" "shots-$K.log" && break; sleep 5; done
-  [ $ok = 1 ] || { echo "::warning::The $K tour did not pass fully; using the pictures it took"; grep -E "error:|failed" "shots-$K.log" | head -5 || true; }
+  [ $ok = 1 ] || { echo "::warning::The $K tour did not pass fully; using the pictures it took"; grep -E "error: -|Test Case.*(passed|failed)" "shots-$K.log" | tr -d '\r' | cut -c1-900 | sed "s/^/::warning::$K: /" || true; }
   out="$D/att-$K"; xcrun xcresulttool export attachments --path "$D/$K-$n.xcresult" --output-path "$out" >/dev/null
+  # Every picture the tour took (and what was on screen when something was missing), kept for the run's "tour" download.
+  mkdir -p AppStore/tour; cp -R "$out" "AppStore/tour/$K" 2>/dev/null || true; cp "shots-$K.log" AppStore/tour/ 2>/dev/null || true
   python3 - "$out" "AppStore/screens/$K" <<'PY'
 import json, sys, shutil, pathlib
 src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
@@ -47,4 +49,4 @@ missing = sorted(set(want.values()) - set(found)); print("missing:", missing) if
 PY
   for f in AppStore/screens/$K/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf $2" "}')"; done
 done
-n1=$(ls AppStore/screens/iphone | wc -l); n2=$(ls AppStore/screens/ipad | wc -l); echo "iPhone $n1, iPad $n2 pictures"; [ "$n1" -ge 3 ] && [ "$n2" -ge 3 ]
+n1=$(ls AppStore/screens/iphone | wc -l); n2=$(ls AppStore/screens/ipad | wc -l); echo "iPhone $n1, iPad $n2 pictures"; [ "$n1" -ge 4 ] && [ "$n2" -ge 4 ]

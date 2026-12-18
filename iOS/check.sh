@@ -2,8 +2,16 @@
 # Builds for the simulator and runs the tour on an iPhone and an iPad.
 set -uo pipefail
 cd "$(dirname "$0")"; command -v xcodegen >/dev/null || brew install -q xcodegen; xcodegen -q || exit 1
-D=$(mktemp -d); id() { xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];r=sorted([k for k in d if 'iOS-18' in k or 'iOS-26' in k or 'iOS-27' in k],key=lambda k:[int(x) for x in k.split('iOS-')[1].split('-')]);print(next(x['udid'] for k in reversed(r) for x in d[k] if x['name'].startswith('$1') and 'mini' not in x['name']))"; }
-P=$(id "iPhone 16"); T=$(id "iPad Pro 11"); echo "devices $P $T"
+D=$(mktemp -d); id() { xcrun simctl list devices available -j | python3 -c "
+import json,sys,re; d=json.load(sys.stdin)['devices']
+# Runtime keys look like com.apple.CoreSimulator.SimRuntime.iOS-27-0; skip any other key that merely contains 'iOS'.
+rs=sorted([k for k in d if re.search(r'SimRuntime\.iOS-\d', k)], key=lambda k: [int(x) for x in re.findall(r'\d+', k.split('SimRuntime.iOS-')[1])], reverse=True)
+for pre in sys.argv[1:]:
+  for k in rs:
+    for x in d[k]:
+      if x['name'].startswith(pre) and 'mini' not in x['name']: print(x['udid']); sys.exit()
+sys.exit('no simulator for '+' or '.join(sys.argv[1:]))" "$@"; }
+P=$(id "iPhone 17 Pro" "iPhone 16" "iPhone 18" "iPhone") || exit 1; T=$(id "iPad Pro 11" "iPad Pro 13" "iPad Air" "iPad") || exit 1; echo "devices $P $T"
 xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$P" -derivedDataPath "$D" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
 grep -E "warning: " build.log | grep -v "appintents\|metadata" | sed 's/.*iOS\//iOS\//' | sort -u | head; A="$D/Build/Products/Debug-iphonesimulator/QuantiCast.app"; echo "ok     builds"; xcodebuild build -project QuantiCast.xcodeproj -scheme QuantiCast -configuration Release -destination "generic/platform=iOS" -derivedDataPath "$D-r" CODE_SIGNING_ALLOWED=NO > release.log 2>&1 && echo "ok     builds for real devices" || { grep -E "error:" release.log | sort -u | head; exit 1; }; ls "$A/PlugIns"; ls "$A/PlugIns/QuantiCast Safari.appex" | tr '\n' ' '; echo
 R=0; mkdir -p pictures; for d in $P $T; do W=iPad; [ "$d" = "$P" ] && W=iPhone

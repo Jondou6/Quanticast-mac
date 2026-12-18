@@ -82,6 +82,8 @@ final class Store: ObservableObject {
         NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in try? await Task.sleep(nanoseconds: 1_500_000_000); self?.refresh() } }
         #if DEBUG
         if CommandLine.arguments.contains("--samples") { Samples.fill(self) }
+        // Tests and screenshots can start on a tab: --tab snap or --tab guide.
+        if let i = CommandLine.arguments.firstIndex(of: "--tab"), i + 1 < CommandLine.arguments.count { tab = ["snap": .snap, "guide": .guide][CommandLine.arguments[i + 1]] ?? .record }
         #endif
         refresh()
     }
@@ -115,7 +117,8 @@ final class Store: ObservableObject {
             shared?.removeObject(forKey: "last"); let why = (last?["why"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             if state == "failed" { problem = why ?? "The recording stopped early." } else if state == "empty" || (new.isEmpty && empty > 0) { problem = "Nothing was recorded. Tap Record, then Start Broadcast, and stop it from the red mark at the top of the screen." }
         }
-        if !first, let n = new.first, opened == nil { tab = .record; opened = n }
+        // Not with made-up content: the sample recording must not pull a test or screenshot back to Record.
+        if !first, let n = new.first, opened == nil, !CommandLine.arguments.contains("--samples") { tab = .record; opened = n }
     }
     func saveToPhotos(_ u: URL) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in

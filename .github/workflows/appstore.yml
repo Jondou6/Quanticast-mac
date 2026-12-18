@@ -29,6 +29,9 @@ jobs:
           bash iOS/AppStore/shots.sh
       - uses: actions/upload-artifact@v4
         with: { name: QuantiCast-App-Store-screenshots, path: iOS/AppStore/screens }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: QuantiClip-UI-tour, path: iOS/AppStore/tour, if-no-files-found: ignore }
       - name: Keep the pictures on Claude's branch, to look at
         if: github.ref == 'refs/heads/claude/project-thread-wa1xbb'
         run: |

@@ -7,3 +7,4 @@ iOS/*/Info.plist
 iOS/*/*.entitlements
 iOS/*.log
 iOS/pictures/
+iOS/AppStore/tour/
