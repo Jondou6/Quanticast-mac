@@ -25,10 +25,12 @@ for pair in "$P iphone" "$T ipad"; do set -- $pair; U=$1; K=$2
   xcrun simctl boot "$U" 2>/dev/null || true; xcrun simctl bootstatus "$U" -b >/dev/null
   xcrun simctl status_bar "$U" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
   xcrun simctl ui "$U" appearance light || true
+  # The tour taps Save to Photos; without this, iOS's permission prompt covers the app and the tour stops after picture 1.
+  xcrun simctl privacy "$U" grant photos-add com.quantisheet.quanticast || true; xcrun simctl privacy "$U" grant photos com.quantisheet.quanticast || true
   ok=0; for n in 1 2 3; do
     xcodebuild test-without-building -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$U" -derivedDataPath "$D" -resultBundlePath "$D/$K-$n.xcresult" > "shots-$K.log" 2>&1 && { ok=1; break; }
     grep -q "Test Case" "shots-$K.log" && break; sleep 5; done
-  [ $ok = 1 ] || { echo "::warning::The $K tour did not pass fully; using the pictures it took"; grep -E "error:|failed" "shots-$K.log" | head -5 || true; }
+  [ $ok = 1 ] || { echo "::warning::The $K tour did not pass fully; using the pictures it took"; grep -E "error:|failed" "shots-$K.log" | head -5 | tr -d '\r' | cut -c1-400 | sed "s/^/::warning::$K: /" || true; }
   out="$D/att-$K"; xcrun xcresulttool export attachments --path "$D/$K-$n.xcresult" --output-path "$out" >/dev/null
   python3 - "$out" "AppStore/screens/$K" <<'PY'
 import json, sys, shutil, pathlib
@@ -41,8 +43,8 @@ for t in json.load(open(src / "manifest.json")):
         for k, v in want.items():
             if name.startswith(k + "_") or name.startswith(k + ".") or name == k: found[v] = src / a["exportedFileName"]
 for v, f in sorted(found.items()): shutil.copy(f, dst / f"{v}.png")
-missing = sorted(set(want.values()) - set(found)); print("missing:", missing) if missing else None
+missing = sorted(set(want.values()) - set(found)); print(f"::warning::{dst.name} pictures missing: {missing}") if missing else None
 PY
   for f in AppStore/screens/$K/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf $2" "}')"; done
 done
-n1=$(ls AppStore/screens/iphone | wc -l); n2=$(ls AppStore/screens/ipad | wc -l); echo "iPhone $n1, iPad $n2 pictures"; [ "$n1" -ge 3 ] && [ "$n2" -ge 3 ]
+n1=$(ls AppStore/screens/iphone | wc -l); n2=$(ls AppStore/screens/ipad | wc -l); echo "iPhone $n1, iPad $n2 pictures"; [ "$n1" -ge 3 ] && [ "$n2" -ge 3 ] || { echo "::error::Too few pictures (iPhone $n1, iPad $n2); need 3 of each"; exit 1; }

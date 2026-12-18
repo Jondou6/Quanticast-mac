@@ -3,7 +3,9 @@ import XCTest
 /// Walks through the app with made-up content, as a person would.
 final class Tour: XCTestCase {
     private let app = XCUIApplication()
-    override func setUp() { continueAfterFailure = false; app.launchArguments = ["--samples"]; app.launch() }
+    override func setUp() { continueAfterFailure = false
+        addUIInterruptionMonitor(withDescription: "Photos permission") { a in for t in ["Allow Full Access", "Allow", "OK"] where a.buttons[t].exists { a.buttons[t].tap(); return true }; return false }
+        app.launchArguments = ["--samples"]; app.launch() }
     private func photo(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     private func tab(_ n: String) { let b = app.tabBars.buttons[n]; (b.exists ? b : app.buttons[n].firstMatch).tap() }
 

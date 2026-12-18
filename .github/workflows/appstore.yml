@@ -20,7 +20,7 @@ concurrency: { group: appstore, cancel-in-progress: false }
 jobs:
   screenshots:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Make the screenshots ("reuse" in .github/run/appstore keeps the ones already here)
@@ -38,7 +38,7 @@ jobs:
   listing:
     needs: screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
