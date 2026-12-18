@@ -12,7 +12,7 @@ for pre in sys.argv[1:]:
     for x in d[k]:
       if x['name'].startswith(pre): print(x['udid'], x['name'].replace(' ','_')); sys.exit()
 sys.exit('no simulator for '+' or '.join(sys.argv[1:]))" "$@"; }
-read P PN <<<"$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max')"; read T TN <<<"$(pick 'iPad Pro 13-inch' 'iPad Pro (13-inch)')"
+read P PN <<<"$(pick 'iPhone 17 Pro Max' 'iPhone 16 Pro Max' 'iPhone 18 Pro Max')"; read T TN <<<"$(pick 'iPad Pro 13-inch' 'iPad Pro (13-inch)')"
 echo "iPhone: $PN  iPad: $TN"
 D=$(mktemp -d)
 xcodebuild build-for-testing -project QuantiCast.xcodeproj -scheme QuantiCast -destination "id=$P" -derivedDataPath "$D" CODE_SIGNING_ALLOWED=NO > shots-build.log 2>&1 || { grep -E "error:" shots-build.log | sort -u | head -20; exit 1; }
