@@ -12,7 +12,7 @@ products += [.executable(name: "QuantiCast", targets: ["QuantiCast"]), .library(
 targets.append(.target(name: "QuantiMarkup", dependencies: ["QuantiCore"]))
 targets.append(.target(name: "QuantiPhone", dependencies: ["QuantiCore"]))
 targets.append(.executableTarget(name: "mactest", dependencies: ["QuantiMarkup", "QuantiPhone"]))
-targets.append(.executableTarget(name: "QuantiCast", dependencies: ["QuantiCore", "QuantiMarkup"]))
+targets.append(.executableTarget(name: "QuantiCast", dependencies: ["QuantiCore", "QuantiMarkup"], linkerSettings: [.linkedFramework("AVKit")])) // Trim's VideoPlayer needs AVPlayerView from AVKit
 #endif
 
 let package = Package(name: "QuantiCast", platforms: [.macOS(.v14), .iOS(.v17)], products: products, targets: targets, cxxLanguageStandard: .cxx17)

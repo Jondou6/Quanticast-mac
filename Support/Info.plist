@@ -4,7 +4,7 @@
 <key>CFBundleName</key><string>QuantiClip</string>
 <key>CFBundleDisplayName</key><string>QuantiClip</string>
 <key>CFBundleIdentifier</key><string>com.quantisheet.quanticast</string>
-<key>CFBundleExecutable</key><string>QuantiCast</string>
+<key>CFBundleExecutable</key><string>QuantiClip</string>
 <key>CFBundleIconFile</key><string>QuantiCast</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.3</string>
@@ -13,5 +13,6 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>QuantiClip records your voice along with the screen when Microphone is turned on.</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.quantisheet.quanticast</string><key>CFBundleURLSchemes</key><array><string>quanticast</string></array></dict></array>
 </dict></plist>

@@ -115,7 +115,9 @@ final class AppModel: ObservableObject {
     func guideKey() { if guiding { finishGuide() } else { startGuide() } }
     func startGuide() {
         guard phase == .idle, !guiding, !guideBusy, mayCapture() else { return }
-        if !AXIsProcessTrusted() {
+        // The Mac App Store sandbox cannot grant Accessibility access to other apps, so asking would
+        // show this alert every time. Guide still captures a picture of each click; the person types the words.
+        if !AppModel.sandboxed, !AXIsProcessTrusted() {
             let a = NSAlert(); a.messageText = "Let QuantiClip read button names?"; a.informativeText = "With the Accessibility permission, steps say what was clicked, such as Click the “Save” button. Without it every click still gets a picture, and you write the words.\n\nTyping is never recorded."
             a.addButton(withTitle: "Open System Settings"); a.addButton(withTitle: "Continue Without"); a.addButton(withTitle: "Cancel"); NSApp.activate(ignoringOtherApps: true)
             switch a.runModal() { case .alertFirstButtonReturn: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary); return; case .alertSecondButtonReturn: break; default: return }
@@ -201,9 +203,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Save folder under the App Sandbox
     // A sandboxed app (Mac App Store) can only write to folders the person picked, and only if it keeps a
-    // security-scoped bookmark for them. By default it saves in Movies/QuantiClip inside its own container.
+    // security-scoped bookmark for them. By default it saves in Documents/QuantiClip inside its own container.
 
-    static var sandboxed: Bool { ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil }
+    static var sandboxed: Bool {
+        ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+            || NSHomeDirectory().contains("/Library/Containers/")
+    }
     private static var accessed: URL?
 
     /// Keeps a picked folder open for writing while the app runs.
@@ -231,9 +236,11 @@ final class AppModel: ObservableObject {
             }
             // A folder saved by the unsandboxed app can't be written to without being picked again.
             d.removeObject(forKey: "Folder")
-            let movies = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Movies/QuantiClip")
-            try? FileManager.default.createDirectory(at: movies, withIntermediateDirectories: true)
-            return movies
+            // Container Movies, Desktop, Downloads and Pictures are symlinks to the real folders, which the
+            // sandbox cannot write to. Documents is a real folder inside the container.
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiClip")
+            try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+            return docs
         }
         return d.string(forKey: "Folder").map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiClip")
     }

@@ -35,6 +35,8 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
 
     private let q = DispatchQueue(label: "quanticast.recorder", qos: .userInitiated)
     private let host = CMClockGetHostTimeClock()
+    /// ScreenCaptureKit keeps `backgroundColor` unowned, so this color has to stay alive for the stream.
+    private static let streamBackground = CGColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1)
     private var options: RecordOptions!
     private var picture: SCStream?, sound: SCStream?, mic: AVCaptureSession?, micDevice: String?
     private var writer: AVAssetWriter?, video: AVAssetWriterInput?, adaptor: AVAssetWriterInputPixelBufferAdaptor?, audio: AVAssetWriterInput?
@@ -71,7 +73,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
             c.width = size.w; c.height = size.h; c.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(o.settings.fps)); c.queueDepth = 6
             c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange; c.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
             c.showsCursor = o.settings.pointer; c.scalesToFit = true
-            c.backgroundColor = CGColor(gray: 0.11, alpha: 1) // only seen if a recorded window changes shape
+            c.backgroundColor = Self.streamBackground // only seen if a recorded window changes shape
             if let crop { c.sourceRect = crop }
             if #available(macOS 15.0, *) { c.showMouseClicks = o.settings.clicks }
             let p = SCStream(filter: filter, configuration: c, delegate: self)
@@ -301,7 +303,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
                let n = c.windows.filter({ $0.owningApplication?.processID == app && $0.windowLayer == 0 && $0.frame.width > 200 && $0.frame.height > 150 }).max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) {
                 let k = SCStreamConfiguration()
                 k.width = w; k.height = h; k.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(s.fps)); k.queueDepth = 6; k.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-                k.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2; k.showsCursor = s.pointer; k.scalesToFit = true; k.backgroundColor = CGColor(gray: 0.11, alpha: 1)
+                k.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2; k.showsCursor = s.pointer; k.scalesToFit = true; k.backgroundColor = Self.streamBackground
                 let p = SCStream(filter: SCContentFilter(desktopIndependentWindow: n), configuration: k, delegate: self)
                 if (try? p.addStreamOutput(self, type: .screen, sampleHandlerQueue: q)) != nil { q.sync { picture = p }; if (try? await p.startCapture()) != nil { found = p } else { q.sync { picture = nil } } }
             }

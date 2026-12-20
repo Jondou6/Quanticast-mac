@@ -21,6 +21,9 @@ final class GuideRecorder: ObservableObject {
     private var seen: (what: Names.What, at: CGPoint, window: CGWindowID, time: Double)?
     private var asked = Set<pid_t>()
 
+    /// Automatic button names need Accessibility access to other apps, which the App Sandbox cannot grant.
+    private static var canReadNames: Bool { !AppModel.sandboxed && AXIsProcessTrusted() }
+
     func start() async throws {
         entries = []; count = 0; paused = false; lastPid = 0; seen = nil; asked = []
         _ = try await Sources.refresh(); displays = Sources.content?.displays ?? []; frames = [:]
@@ -48,7 +51,7 @@ final class GuideRecorder: ObservableObject {
     }
 
     private func look() {
-        guard AXIsProcessTrusted(), !paused, !looking, NSEvent.pressedMouseButtons == 0, let p = CGEvent(source: nil)?.location else { return }; let t = ProcessInfo.processInfo.systemUptime
+        guard Self.canReadNames, !paused, !looking, NSEvent.pressedMouseButtons == 0, let p = CGEvent(source: nil)?.location else { return }; let t = ProcessInfo.processInfo.systemUptime
         if p != resting { resting = p; movedAt = t; return }
         guard t - movedAt > 0.04, p != tried || t - triedAt > (seen == nil ? 0.3 : 1) else { return }; tried = p; triedAt = t
         guard let w = OnScreen.list().first(where: { $0.frame.contains(p) && $0.layer < 1000 }), w.pid != ProcessInfo.processInfo.processIdentifier else { seen = nil; return }
@@ -80,7 +83,7 @@ final class GuideRecorder: ObservableObject {
             let i = Frames.image(picture, r).map { Markup.click($0, at: at, unit: u) }, png = i.flatMap(Markup.png), w = i?.width ?? 0, h = i?.height ?? 0
             DispatchQueue.main.async { guard let self else { return }; self.pictures -= 1; if let k = self.entries.firstIndex(where: { $0.id == id }) { self.entries[k].png = png; self.entries[k].w = w; self.entries[k].h = h } }
         }
-        guard AXIsProcessTrusted() else { return }
+        guard Self.canReadNames else { return }
         let here = seen.map { hypot($0.at.x - p.x, $0.at.y - p.y) < 4 } ?? false
         if let s = seen, s.window == top?.id, s.what.frame.contains(p), clickedAt - s.time < (here ? 2.5 : 1.5), here || s.what.frame.width * s.what.frame.height < 20_000 { entries[entries.count - 1].what = s.what.words } else {
             names += 1; let window = top?.id
