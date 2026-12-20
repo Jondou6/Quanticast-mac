@@ -30,7 +30,7 @@ final class AppModel: ObservableObject {
     private init() {
         let m = Mode(rawValue: UserDefaults.standard.string(forKey: "Mode") ?? "") ?? .meeting
         mode = m; settings = AppModel.load(m); micID = UserDefaults.standard.string(forKey: "Microphone") ?? ""
-        folder = UserDefaults.standard.string(forKey: "Folder").map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiCast")
+        folder = AppModel.savedFolder()
         recorder.onStopped = { [weak self] e in Task { @MainActor in await self?.stop(); self?.problem = .init(title: e.title, detail: e.detail, opensPrivacy: false) } }
         keys = HotKeys([("R", { [weak self] in self?.toggle() }), ("P", { [weak self] in self?.pause() }), ("S", { [weak self] in self?.snap() }), ("G", { [weak self] in self?.guideKey() })])
         guide.onStopped = { [weak self] in self?.finishGuide() }
@@ -96,7 +96,7 @@ final class AppModel: ObservableObject {
 
     private func mayCapture() -> Bool {
         if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() { return true }
-        problem = .init(title: "Allow QuantiCast to record the screen", detail: "In System Settings, turn on QuantiCast under Screen & System Audio Recording. macOS then asks you to quit and reopen QuantiCast.", opensPrivacy: true); return false
+        problem = .init(title: "Allow QuantiClip to record the screen", detail: "In System Settings, turn on QuantiClip under Screen & System Audio Recording. macOS then asks you to quit and reopen QuantiClip.", opensPrivacy: true); return false
     }
 
     // MARK: Snap and Guide
@@ -116,7 +116,7 @@ final class AppModel: ObservableObject {
     func startGuide() {
         guard phase == .idle, !guiding, !guideBusy, mayCapture() else { return }
         if !AXIsProcessTrusted() {
-            let a = NSAlert(); a.messageText = "Let QuantiCast read button names?"; a.informativeText = "With the Accessibility permission, steps say what was clicked, such as Click the “Save” button. Without it every click still gets a picture, and you write the words.\n\nTyping is never recorded."
+            let a = NSAlert(); a.messageText = "Let QuantiClip read button names?"; a.informativeText = "With the Accessibility permission, steps say what was clicked, such as Click the “Save” button. Without it every click still gets a picture, and you write the words.\n\nTyping is never recorded."
             a.addButton(withTitle: "Open System Settings"); a.addButton(withTitle: "Continue Without"); a.addButton(withTitle: "Cancel"); NSApp.activate(ignoringOtherApps: true)
             switch a.runModal() { case .alertFirstButtonReturn: _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary); return; case .alertSecondButtonReturn: break; default: return }
         }
@@ -140,7 +140,7 @@ final class AppModel: ObservableObject {
         do {
             if settings.mic, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
             if settings.mic, AVCaptureDevice.authorizationStatus(for: .audio) != .authorized {
-                phase = .idle; problem = .init(title: "QuantiCast can't use the microphone", detail: "Turn it on in System Settings, Privacy & Security, Microphone. Or turn off Microphone here to record without your voice.", opensPrivacy: false); return
+                phase = .idle; problem = .init(title: "QuantiClip can't use the microphone", detail: "Turn it on in System Settings, Privacy & Security, Microphone. Or turn off Microphone here to record without your voice.", opensPrivacy: false); return
             }
             _ = try await Sources.refresh()
             guard let t = try await target() else { phase = .idle; return }
@@ -193,7 +193,49 @@ final class AppModel: ObservableObject {
     }
     func chooseFolder() {
         let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.directoryURL = folder; p.prompt = "Save Here"
-        if p.runModal() == .OK, let u = p.url { folder = u; defaults.set(u.path, forKey: "Folder"); last = nil; headline = "Ready to record"; note = "Saving to \(u.lastPathComponent)" }
+        if p.runModal() == .OK, let u = p.url {
+            folder = u; defaults.set(u.path, forKey: "Folder"); AppModel.remember(u); AppModel.keepAccess(to: u)
+            last = nil; headline = "Ready to record"; note = "Saving to \(u.lastPathComponent)"
+        }
+    }
+
+    // MARK: Save folder under the App Sandbox
+    // A sandboxed app (Mac App Store) can only write to folders the person picked, and only if it keeps a
+    // security-scoped bookmark for them. By default it saves in Movies/QuantiClip inside its own container.
+
+    static var sandboxed: Bool { ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil }
+    private static var accessed: URL?
+
+    /// Keeps a picked folder open for writing while the app runs.
+    private static func keepAccess(to u: URL) {
+        guard sandboxed else { return }
+        if let a = accessed, a != u { a.stopAccessingSecurityScopedResource() }
+        if accessed != u { _ = u.startAccessingSecurityScopedResource(); accessed = u }
+    }
+
+    private static func remember(_ u: URL) {
+        guard sandboxed, let d = try? u.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) else { return }
+        UserDefaults.standard.set(d, forKey: "FolderBookmark")
+    }
+
+    private static func savedFolder() -> URL {
+        let d = UserDefaults.standard
+        if sandboxed {
+            // A folder picked in an earlier session, reopened from its bookmark.
+            if let b = d.data(forKey: "FolderBookmark") {
+                var stale = false
+                if let u = try? URL(resolvingBookmarkData: b, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale) {
+                    keepAccess(to: u); if stale { remember(u) }
+                    return u
+                }
+            }
+            // A folder saved by the unsandboxed app can't be written to without being picked again.
+            d.removeObject(forKey: "Folder")
+            let movies = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Movies/QuantiClip")
+            try? FileManager.default.createDirectory(at: movies, withIntermediateDirectories: true)
+            return movies
+        }
+        return d.string(forKey: "Folder").map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiClip")
     }
     @Published var trimRequest: URL?
     func trimLast() { if let u = last, FileManager.default.fileExists(atPath: u.path) { trimRequest = u } else { chooseAndTrim() } }

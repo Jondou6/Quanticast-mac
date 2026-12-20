@@ -192,7 +192,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
     static func explain(_ e: Error) -> RecorderError {
         let n = e as NSError
         if n.domain == SCStreamErrorDomain && n.code == SCStreamError.Code.userDeclined.rawValue {
-            return RecorderError(title: "QuantiCast isn't allowed to record the screen", detail: "Open System Settings, Privacy & Security, Screen & System Audio Recording, turn QuantiCast on, then open it again.")
+            return RecorderError(title: "QuantiClip isn't allowed to record the screen", detail: "Open System Settings, Privacy & Security, Screen & System Audio Recording, turn QuantiClip on, then open it again.")
         }
         return RecorderError(title: "Recording couldn't start", detail: "\(e.localizedDescription) (\(n.domain) \(n.code))")
     }
