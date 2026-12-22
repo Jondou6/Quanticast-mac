@@ -101,7 +101,7 @@ struct MainView: View {
         folderRow; Text("Control-Shift-S takes one from any app.").font(.system(size: 11.5)).foregroundStyle(.secondary)
     }
     @ViewBuilder private var guide: some View {
-        intro("list.number", "Make a step-by-step guide", "Click through a task once. Every click becomes a numbered step with a picture, ready to edit and save as a PDF, Word file or web page. Typing is never recorded.")
+        intro("list.number", "Make a step-by-step guide", AppModel.sandboxed ? "Click through a task once. Every click becomes a numbered step with a picture. Type what each step should say, then save as a PDF, Word file or web page. Typing is never recorded." : "Click through a task once. Every click becomes a numbered step with a picture, ready to edit and save as a PDF, Word file or web page. Typing is never recorded.")
         Button(m.guiding ? "Finish Guide" : "Start Guide") { m.guideKey() }.buttonStyle(Pill(primary: true)).font(.system(size: 15)).frame(width: 200).disabled(!idle)
         folderRow; Text("Control-Shift-G starts and finishes, from any app.").font(.system(size: 11.5)).foregroundStyle(.secondary)
     }

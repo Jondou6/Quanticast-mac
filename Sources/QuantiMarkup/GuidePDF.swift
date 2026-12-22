@@ -10,7 +10,7 @@ public enum GuidePDF {
     static let page = CGRect(x: 0, y: 0, width: 612, height: 792), edge: CGFloat = 54, indent: CGFloat = 30
     public static func make(_ title: String, _ steps: [GuideStep]) -> Data? {
         let out = NSMutableData(); var box = page
-        guard let to = CGDataConsumer(data: out), let c = CGContext(consumer: to, mediaBox: &box, [kCGPDFContextTitle: title, kCGPDFContextCreator: "QuantiCast"] as CFDictionary) else { return nil }
+        guard let to = CGDataConsumer(data: out), let c = CGContext(consumer: to, mediaBox: &box, [kCGPDFContextTitle: title, kCGPDFContextCreator: "QuantiClip"] as CFDictionary) else { return nil }
         let width = page.width - 2 * edge, bottom = page.height - edge, ink = PlatformColor(white: 0.11, alpha: 1), grey = PlatformColor(white: 0.45, alpha: 1); var y = edge, n = 0
         func text(_ s: String, _ size: CGFloat, _ w: PlatformFont.Weight, _ col: PlatformColor) -> NSAttributedString { NSAttributedString(string: s, attributes: [.font: PlatformFont.systemFont(ofSize: size, weight: w), .foregroundColor: col]) }
         func height(_ s: NSAttributedString, _ w: CGFloat) -> CGFloat { ceil(s.boundingRect(with: CGSize(width: w, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height) }

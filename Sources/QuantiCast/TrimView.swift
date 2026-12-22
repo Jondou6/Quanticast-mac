@@ -19,7 +19,7 @@ struct TrimView: View {
     var body: some View {
         VStack(spacing: 14) {
             VideoPlayer(player: player).clipShape(RoundedRectangle(cornerRadius: 12)).frame(minWidth: 560, minHeight: 320)
-            if unreadable { Text("This video can't be trimmed. Choose an MP4 recorded with QuantiCast.").foregroundStyle(.secondary) } else {
+            if unreadable { Text("This video can't be trimmed. Choose an MP4 recorded with QuantiClip.").foregroundStyle(.secondary) } else {
                 TrimBar(length: length, a: $a, b: $b, snap: { movie?.snap($0) ?? $0 }, seek: seek).frame(height: 36)
                 Text("Keep \(time(a)) to \(time(b))  ·  \(time(b - a)) long").fontWeight(.semibold).monospacedDigit()
                 HStack(spacing: 8) {
@@ -42,7 +42,7 @@ struct TrimView: View {
     private func time(_ t: Double) -> String { String(format: "%d:%04.1f", Int(t) / 60, t - Double(Int(t) / 60 * 60)) }
     private func save() {
         guard let m = movie else { return }
-        saving = true; let out = Files.free(beside: url, suffix: " trimmed"), from = a, to = b
+        saving = true; let out = Files.free(beside: AppModel.sandboxed ? model.folder.appendingPathComponent(url.lastPathComponent) : url, suffix: " trimmed"), from = a, to = b // sandboxed: beside the original may not be writable, so the save folder
         DispatchQueue.global(qos: .userInitiated).async {
             let ok = m.trim(to: out, from: from, to: to)
             DispatchQueue.main.async { saving = false; if ok { saved = out; note = "Saved \(out.lastPathComponent)"; model.trimmed(out) } else { note = "The copy couldn't be saved. Check that the disk has room." } }
