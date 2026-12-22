@@ -15,24 +15,24 @@ jobs:
       - run: bash build.command
       - name: Open the app and photograph it
         run: |
-          APP=dist/QuantiCast.app
-          lipo -archs $APP/Contents/MacOS/QuantiCast
+          APP=dist/QuantiClip.app
+          lipo -archs $APP/Contents/MacOS/QuantiClip
           codesign --verify --deep --strict --verbose=2 $APP
           EXT="$APP/Contents/PlugIns/QuantiCast Safari.appex"; lipo -archs "$EXT/Contents/MacOS/QuantiCast Safari"; codesign -d --entitlements - "$EXT" 2>&1 | grep -c sandbox
-          open $APP; sleep 5; pluginkit -a "$PWD/$EXT"; sleep 2; pluginkit -mA -p com.apple.Safari.web-extension | grep quanticast && echo "ok     macOS lists the Safari extension" || echo "FAILED macOS does not list the Safari extension"; osascript -e 'tell application "QuantiCast" to quit'; sleep 2
-          hdiutil verify -quiet dist/QuantiCast.dmg && echo "dmg ok"
-          $APP/Contents/MacOS/QuantiCast --samples "$PWD/pictures"
+          open $APP; sleep 5; pluginkit -a "$PWD/$EXT"; sleep 2; pluginkit -mA -p com.apple.Safari.web-extension | grep quanticast && echo "ok     macOS lists the Safari extension" || echo "FAILED macOS does not list the Safari extension"; osascript -e 'tell application "QuantiClip" to quit'; sleep 2
+          hdiutil verify -quiet dist/QuantiClip.dmg && echo "dmg ok"
+          $APP/Contents/MacOS/QuantiClip --samples "$PWD/pictures"
           open $APP; sleep 8
-          pgrep -x QuantiCast || { echo "QuantiCast is not running"; cat ~/Library/Logs/DiagnosticReports/QuantiCast* 2>/dev/null | head -80; exit 1; }
+          pgrep -x QuantiClip || { echo "QuantiClip is not running"; cat ~/Library/Logs/DiagnosticReports/QuantiClip* 2>/dev/null | head -80; exit 1; }
           screencapture -x screen.png || echo "no screenshot"
-          osascript -e 'tell application "QuantiCast" to quit' & sleep 5
-          pgrep -x QuantiCast && echo "still running after quit" || echo "quit cleanly"
+          osascript -e 'tell application "QuantiClip" to quit' & sleep 5
+          pgrep -x QuantiClip && echo "still running after quit" || echo "quit cleanly"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: QuantiCast-Mac
+          name: QuantiClip-Mac
           path: |
-            dist/QuantiCast.dmg
+            dist/QuantiClip.dmg
             build.log
             screen.png
             pictures

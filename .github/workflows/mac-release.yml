@@ -67,7 +67,7 @@ jobs:
 
       - name: Check the signature
         run: |
-          APP=dist/QuantiCast.app
+          APP=dist/QuantiClip.app
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dv "$APP" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp|flags"
           codesign -dv "$APP/Contents/PlugIns/QuantiCast Safari.appex" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp"
@@ -77,29 +77,29 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          ditto -c -k --keepParent dist/QuantiCast.app dist/QuantiCast.zip
-          xcrun notarytool submit dist/QuantiCast.zip --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-app.json
+          ditto -c -k --keepParent dist/QuantiClip.app dist/QuantiClip.zip
+          xcrun notarytool submit dist/QuantiClip.zip --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-app.json
           ID=$(python3 -c "import json;print(json.load(open('notary-app.json'))['id'])")
           xcrun notarytool log "$ID" --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" notary-app-log.json || true
           python3 -c "import json,sys;s=json.load(open('notary-app.json'))['status'];print('status',s);sys.exit(s!='Accepted')"
-          xcrun stapler staple dist/QuantiCast.app
-          rm dist/QuantiCast.zip
+          xcrun stapler staple dist/QuantiClip.app
+          rm dist/QuantiClip.zip
 
       - name: Make, sign, notarize and staple the .dmg
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          rm -f dist/QuantiCast.dmg; mkdir dist/dmg; cp -R dist/QuantiCast.app dist/dmg/; ln -s /Applications dist/dmg/Applications
-          hdiutil create -quiet -volname QuantiCast -srcfolder dist/dmg -format UDZO dist/QuantiCast.dmg; rm -rf dist/dmg
-          codesign --force --timestamp --sign "$SIGN" dist/QuantiCast.dmg
-          xcrun notarytool submit dist/QuantiCast.dmg --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-dmg.json
+          rm -f dist/QuantiClip.dmg; mkdir dist/dmg; cp -R dist/QuantiClip.app dist/dmg/; ln -s /Applications dist/dmg/Applications
+          hdiutil create -quiet -volname QuantiClip -srcfolder dist/dmg -format UDZO dist/QuantiClip.dmg; rm -rf dist/dmg
+          codesign --force --timestamp --sign "$SIGN" dist/QuantiClip.dmg
+          xcrun notarytool submit dist/QuantiClip.dmg --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m --output-format json | tee notary-dmg.json
           python3 -c "import json,sys;s=json.load(open('notary-dmg.json'))['status'];print('status',s);sys.exit(s!='Accepted')"
-          xcrun stapler staple dist/QuantiCast.dmg
-          xcrun stapler validate dist/QuantiCast.dmg
-          spctl -a -vvv -t install dist/QuantiCast.dmg
-          spctl -a -vvv -t exec dist/QuantiCast.app
-          shasum -a 256 dist/QuantiCast.dmg | tee dist/QuantiCast.dmg.sha256
+          xcrun stapler staple dist/QuantiClip.dmg
+          xcrun stapler validate dist/QuantiClip.dmg
+          spctl -a -vvv -t install dist/QuantiClip.dmg
+          spctl -a -vvv -t exec dist/QuantiClip.app
+          shasum -a 256 dist/QuantiClip.dmg | tee dist/QuantiClip.dmg.sha256
 
       - if: failure()
         name: Show what went wrong
@@ -112,10 +112,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: QuantiCast-Mac-signed
+          name: QuantiClip-Mac-signed
           path: |
-            dist/QuantiCast.dmg
-            dist/QuantiCast.dmg.sha256
+            dist/QuantiClip.dmg
+            dist/QuantiClip.dmg.sha256
             build.log
             notary-*.json
 
