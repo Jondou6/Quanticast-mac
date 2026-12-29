@@ -35,15 +35,18 @@ enum Samples {
     /// `QuantiClip --store-pictures <folder>` saves the real windows, title bars included, at three times their size.
     static func storePictures(_ folder: URL) {
         setvbuf(stdout, nil, _IONBF, 0)
-        Task {
+        Task { @MainActor in
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             func draw(_ v: NSView, _ k: CGFloat) -> NSBitmapImageRep {
                 let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width * k), pixelsHigh: Int(v.bounds.height * k), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
                 r.size = v.bounds.size; v.cacheDisplay(in: v.bounds, to: r); return r
             }
+            // Text and lines are kept as pictures at the screen's own scale: have them drawn again, three times as fine.
+            func sharpen(_ l: CALayer, _ k: CGFloat) { l.contentsScale = k; if l.contents != nil || l.delegate != nil { l.setNeedsDisplay() }; l.sublayers?.forEach { sharpen($0, k) }; l.displayIfNeeded() }
             func keep(_ w: NSWindow?, _ name: String) async {
                 guard let w, let v = w.contentView?.superview else { print("FAILED \(name)"); exit(1) }
                 NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(nil); try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if let l = v.layer { sharpen(l, 3) }
                 try? draw(v, 3).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png")); print("ok     \(name): \(Int(v.bounds.width)) × \(Int(v.bounds.height)) points, key \(w.isKeyWindow), screen scale \(w.backingScaleFactor), window \(w.windowNumber)")
             }
             func sheet(_ total: String, _ button: String) -> CGImage {
