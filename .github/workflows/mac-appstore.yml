@@ -24,14 +24,14 @@ jobs:
       - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pyjwt cryptography && /tmp/v/bin/python .github/scripts/asc_state.py
 
   checks:
-    runs-on: macos-26 # the xcode-27 machines are often all taken
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: swift run -c release coretest && swift run mactest
 
   record:
-    runs-on: macos-26 # the xcode-27 machines are often all taken
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
           path: check
 
   package:
-    runs-on: macos-26 # the xcode-27 machines are often all taken
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
     timeout-minutes: 45
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
