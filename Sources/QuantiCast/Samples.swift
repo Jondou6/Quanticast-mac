@@ -34,6 +34,7 @@ enum Samples {
 
     /// `QuantiClip --store-pictures <folder>` saves the real windows, title bars included, at three times their size.
     static func storePictures(_ folder: URL) {
+        setvbuf(stdout, nil, _IONBF, 0)
         Task {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             func draw(_ v: NSView, _ k: CGFloat) -> NSBitmapImageRep {
