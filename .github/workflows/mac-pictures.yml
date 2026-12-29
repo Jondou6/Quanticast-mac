@@ -1,0 +1,32 @@
+# Takes pictures of the Mac app's real windows, with made-up content, for the App Store listing.
+name: Mac store pictures
+on:
+  workflow_dispatch:
+  push:
+    # Claude's working branch: changing .github/run/mac-pictures there starts a run.
+    branches: [claude/project-thread-ximoxb]
+    paths: ['.github/run/mac-pictures']
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: SKIP_CHECKS=1 bash build.command
+      - run: |
+          swift Checks/mac/display.swift || true
+          dist/QuantiClip.app/Contents/MacOS/QuantiClip --store-pictures "$HOME/Movies/store"
+          cp -R "$HOME/Movies/store" store
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantiClip-Mac-pictures
+          path: store
+  checks:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift run mactest

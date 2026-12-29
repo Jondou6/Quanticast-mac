@@ -49,8 +49,8 @@ final class GuideDoc: ObservableObject {
         guard let d, let u = try? Files.write(d, in: folder, name: GuideExport.fileName(name), ext: ext) else { note = "This folder can't be written to. Choose another with Save to."; return false }
         last = u; changed = false; note = "Saved \(u.lastPathComponent)"; return true
     }
-    @discardableResult static func open(_ s: [GuideStep], folder: URL) -> NSWindow {
-        let g = GuideDoc(s, folder: folder)
+    @discardableResult static func open(_ s: [GuideStep], folder: URL, title: String? = nil) -> NSWindow {
+        let g = GuideDoc(s, folder: folder); if let title { g.title = title }
         return Document.show("Guide", NSHostingController(rootView: GuideView(g: g)), size: CGSize(width: 860, height: 780), least: CGSize(width: 620, height: 440), ask: ("Save this guide as a PDF?", "Once this window closes, the guide can only be changed in a saved Word file.", "Save"), unsaved: { g.changed && !g.steps.isEmpty }, save: { g.save(.pdf) })
     }
 }

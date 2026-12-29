@@ -84,7 +84,7 @@ do {
 // The Mac recorder's file, when the Mac is too busy to keep every picture: the picture must stay with the sound.
 // Same writer settings as Recorder.openFile, and pictures are timed the same way, by the clock.
 final class Pieces: NSObject, AVAssetWriterDelegate { let f: FileHandle; init(_ f: FileHandle) { self.f = f }; func assetWriter(_ w: AVAssetWriter, didOutputSegmentData d: Data, segmentType: AVAssetSegmentType) { try? f.write(contentsOf: d) } }
-func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, lateStart: Bool = false, keep: (Int) -> Bool) throws {
+func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, keep: (Int) -> Bool) throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("busy-\(UUID().uuidString)"), (u, file) = try Files.create(in: dir, name: name, ext: "mp4"), pieces = Pieces(file)
     let a = AVAssetWriter(contentType: .mpeg4Movie); a.outputFileTypeProfile = .mpeg4AppleHLS; a.preferredOutputSegmentInterval = CMTime(value: 2, timescale: 1); a.initialSegmentStartTime = .zero; a.delegate = pieces
     let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_000_000, AVVideoExpectedSourceFrameRateKey: fps, AVVideoMaxKeyFrameIntervalDurationKey: 2, AVVideoAllowFrameReorderingKey: false, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel] as [String: Any]])
@@ -98,19 +98,21 @@ func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, lateStar
     func ready(_ i: AVAssetWriterInput) { while !i.isReadyForMoreMediaData && a.status == .writing { usleep(1000) } }
     var want: [Double] = [], at = 0
     for i in 0..<(seconds * fps) {
-        if keep(i) { ready(v); let k = want.isEmpty && !lateStart ? 0 : i; if ad.append(pic!, withPresentationTime: CMTime(value: Int64(k), timescale: CMTimeScale(fps))) { want.append(Double(k) / Double(fps)) } }
+        if keep(i) { ready(v); if ad.append(pic!, withPresentationTime: CMTime(value: Int64(i), timescale: CMTimeScale(fps))) { want.append(Double(i) / Double(fps)) } }
         while at + 1024 <= (i + 1) * Mixer.rate / fps { ready(s); if let b = PhoneWriter.buffer([Float](repeating: 0.01, count: 2048), at: Int64(at), f!) { s.append(b) }; at += 1024 }
     }
     if cutOff { usleep(1_500_000) } else { v.markAsFinished(); s.markAsFinished(); let g = DispatchSemaphore(value: 0); a.finishWriting { g.signal() }; g.wait() }
-    let fixed = Movie.finish(u); let g = DispatchSemaphore(value: 0); var got: [Double] = [], ends = [0.0, 0.0]
+    let fixed = Movie.finish(u); let g = DispatchSemaphore(value: 0); var got: [Double] = [], ends = [0.0, 0.0], shift = [0.0, 0.0]
     Task { do {
         let m = AVURLAsset(url: u); for (k, t) in [AVMediaType.video, .audio].enumerated() { if let x = try await m.loadTracks(withMediaType: t).first {
             ends[k] = try await x.load(.timeRange).end.seconds
+            // A track can start late, or skip its encoder's lead-in; the reader gives times before that, players show them after it.
+            let g = try await x.load(.segments).first { !$0.isEmpty }?.timeMapping; shift[k] = (g?.target.start.seconds ?? 0) - (g?.source.start.seconds ?? 0)
             if k == 0 { let r = try AVAssetReader(asset: m), o = AVAssetReaderTrackOutput(track: x, outputSettings: nil); r.add(o); r.startReading(); while let b = o.copyNextSampleBuffer() { if b.numSamples > 0 { got.append(b.presentationTimeStamp.seconds) } } }
         } }
     } catch { print("   ", error) }; g.signal() }; g.wait()
-    if lateStart { print(String(format: "note   %@: first picture written for %.3f s is shown at %.3f s, the last one for %.3f s at %.3f s", name, want[0], got.first ?? -1, want.last!, got.last ?? -1)); return }
-    let worst = zip(got, want).map { abs($0 - $1) }.max() ?? 99
+    let lead = 2112.0 / Double(Mixer.rate) // AAC sound starts with this much silence, so everything is shown that much later
+    let worst = zip(got, want).map { abs(($0 + shift[0]) - ($1 + shift[1] + lead)) }.max() ?? 99
     check(fixed == .fixed && (cutOff ? got.count > want.count / 2 : got.count == want.count) && worst < 0.01 && abs(ends[0] - ends[1]) < (cutOff ? 2.5 : 0.6), String(format: "%@: %d of %d pictures kept, the worst is %.1f ms from its time; picture ends at %.2f s, sound at %.2f s", name, want.count, seconds * fps, worst * 1000, ends[0], ends[1]))
     withExtendedLifetime(pieces) {}
 }
@@ -120,5 +122,5 @@ try busy("The last pictures of each piece skipped", fps: 30, seconds: 120) { $0 
 try busy("The first pictures of each piece skipped", fps: 15, seconds: 120) { $0 == 0 || $0 % 30 > 9 }
 try busy("Stuck for seven seconds", fps: 30, seconds: 40) { $0 < 400 || $0 > 610 }
 try busy("A third skipped, then cut off", fps: 30, seconds: 60, cutOff: true) { ($0 * 7919) % 97 >= 32 }
-try busy("Half a second without a first picture", fps: 30, seconds: 20, lateStart: true) { $0 >= 15 }
+try busy("Half a second without a first picture", fps: 30, seconds: 20) { $0 >= 15 }
 print(bad == 0 ? "All good on the Mac." : "\(bad) failed."); exit(bad == 0 ? 0 : 1)

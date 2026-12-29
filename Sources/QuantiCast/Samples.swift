@@ -29,4 +29,54 @@ enum Samples {
             print(ok ? "All windows drawn." : "Some windows didn't draw."); exit(ok ? 0 : 1)
         }
     }
+
+    // MARK: windows for the App Store pictures
+
+    /// `QuantiClip --store-pictures <folder>` saves the real windows, title bars included, at three times their size.
+    static func storePictures(_ folder: URL) {
+        Task {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            func draw(_ v: NSView, _ k: CGFloat) -> NSBitmapImageRep {
+                let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width * k), pixelsHigh: Int(v.bounds.height * k), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                r.size = v.bounds.size; v.cacheDisplay(in: v.bounds, to: r); return r
+            }
+            func keep(_ w: NSWindow?, _ name: String) async {
+                guard let w, let v = w.contentView?.superview else { print("FAILED \(name)"); exit(1) }
+                NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(nil); try? await Task.sleep(nanoseconds: 1_200_000_000)
+                try? draw(v, 3).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png")); print("ok     \(name): \(Int(v.bounds.width)) × \(Int(v.bounds.height)) points, key \(w.isKeyWindow), screen scale \(w.backingScaleFactor), window \(w.windowNumber)")
+            }
+            func sheet(_ total: String, _ button: String) -> CGImage {
+                let v = NSHostingView(rootView: StoreSheet(total: total, button: button).environment(\.colorScheme, .light)); v.frame = NSRect(x: 0, y: 0, width: 1000, height: 600); v.layoutSubtreeIfNeeded(); return draw(v, 2).cgImage!
+            }
+            let m = AppModel.shared; try? await Task.sleep(nanoseconds: 1_500_000_000)
+            for t in AppModel.Tab.allCases { m.tab = t; await keep(m.mainWindow, "main \(t.rawValue.lowercased())") }; m.tab = .record
+            let a = sheet("$1,284,500", "Submit"), b = sheet("$1,279,300", "Export"), u: CGFloat = 2.6
+            let marked = Markup.flatten(a, [Mark(.box, CGPoint(x: 56, y: 484), CGPoint(x: 1944, y: 566), color: 4, unit: 2), Mark(.number, CGPoint(x: 56, y: 484), .zero, color: 4, unit: u, n: 1), Mark(.write, CGPoint(x: 960, y: 1010), .zero, unit: u, text: "Check the total first"), Mark(.arrow, CGPoint(x: 1530, y: 1052), CGPoint(x: 1722, y: 1092), unit: u), Mark(.blur, CGPoint(x: 1180, y: 60), CGPoint(x: 1950, y: 150), unit: 2)])
+            let w = SnapEditor.open(marked, folder: folder); w.setContentSize(NSSize(width: 1080, height: 770)); await keep(w, "snap")
+            func step(_ i: CGImage, _ x: CGFloat, _ y: CGFloat, _ text: String) -> GuideStep { let s = Markup.click(i, at: CGPoint(x: x, y: y), unit: 2); return GuideStep(text: text, png: Markup.png(s)!, width: s.width, height: s.height) }
+            let g = [step(a, 1836, 1104, "Check the total, then click Submit"), step(b, 1836, 1104, "Click Export to save a copy for the file")]
+            await keep(GuideDoc.open(g, folder: folder, title: "Submit the monthly budget"), "guide")
+            if let d = GuidePDF.make("Submit the monthly budget", g) { _ = try? Files.write(d, in: folder, name: "guide", ext: "pdf") }
+            exit(0)
+        }
+    }
+}
+
+/// A made-up budget, the program shown in the App Store pictures.
+private struct StoreSheet: View {
+    let total: String, button: String
+    private let rows = [("General conditions", "Approved", "$148,200"), ("Concrete and foundations", "Approved", "$326,900"), ("Framing and drywall", "In review", "$274,400"), ("Electrical", "Approved", "$221,750"), ("Plumbing and HVAC", "In review", "$313,250")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack { Text("Monthly budget").font(.system(size: 30, weight: .bold)); Spacer(); Text("Prepared for: Sample Client, 555-0100").font(.system(size: 17)).foregroundStyle(.secondary) }.frame(height: 100)
+            HStack { Text("Trade"); Spacer(); Text("Status").frame(width: 150, alignment: .leading); Text("Amount").frame(width: 130, alignment: .trailing) }.font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(height: 36)
+            ForEach(rows, id: \.0) { r in
+                Divider()
+                HStack { Text(r.0); Spacer(); HStack(spacing: 8) { Circle().fill(r.1 == "Approved" ? .green : .orange).frame(width: 8, height: 8); Text(r.1).foregroundStyle(.secondary) }.frame(width: 150, alignment: .leading); Text(r.2).monospacedDigit().frame(width: 130, alignment: .trailing) }.font(.system(size: 17)).frame(height: 52)
+            }
+            Divider()
+            HStack { Text("Total").font(.system(size: 19, weight: .bold)); Spacer(); Text(total).font(.system(size: 19, weight: .bold)).monospacedDigit() }.frame(height: 60)
+            HStack { Spacer(); Text(button).font(.system(size: 17, weight: .semibold)).frame(width: 124, height: 42).background(Capsule().fill(Color(red: 0.05, green: 0.44, blue: 0.9))).foregroundStyle(.white) }.padding(.top, 20); Spacer(minLength: 0)
+        }.padding(.horizontal, 40).frame(width: 1000, height: 600).background(.white)
+    }
 }
