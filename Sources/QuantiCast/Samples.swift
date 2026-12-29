@@ -51,10 +51,10 @@ enum Samples {
             let m = AppModel.shared; try? await Task.sleep(nanoseconds: 1_500_000_000)
             for t in AppModel.Tab.allCases { m.tab = t; await keep(m.mainWindow, "main \(t.rawValue.lowercased())") }; m.tab = .record
             let a = sheet("$1,284,500", "Submit"), b = sheet("$1,279,300", "Export"), u: CGFloat = 2.6
-            let marked = Markup.flatten(a, [Mark(.box, CGPoint(x: 56, y: 484), CGPoint(x: 1944, y: 566), color: 4, unit: 2), Mark(.number, CGPoint(x: 56, y: 484), .zero, color: 4, unit: u, n: 1), Mark(.write, CGPoint(x: 960, y: 1010), .zero, unit: u, text: "Check the total first"), Mark(.arrow, CGPoint(x: 1530, y: 1052), CGPoint(x: 1722, y: 1092), unit: u), Mark(.blur, CGPoint(x: 1180, y: 60), CGPoint(x: 1950, y: 150), unit: 2)])
+            let marked = Markup.flatten(a, [Mark(.box, CGPoint(x: 56, y: 806), CGPoint(x: 1944, y: 922), color: 4, unit: 2), Mark(.number, CGPoint(x: 56, y: 806), .zero, color: 4, unit: u, n: 1), Mark(.write, CGPoint(x: 840, y: 972), .zero, unit: u, text: "Check the total first"), Mark(.arrow, CGPoint(x: 1480, y: 1006), CGPoint(x: 1655, y: 1006), unit: u), Mark(.blur, CGPoint(x: 1180, y: 60), CGPoint(x: 1950, y: 150), unit: 2)])
             let w = SnapEditor.open(marked, folder: folder); w.setContentSize(NSSize(width: 1080, height: 770)); await keep(w, "snap")
             func step(_ i: CGImage, _ x: CGFloat, _ y: CGFloat, _ text: String) -> GuideStep { let s = Markup.click(i, at: CGPoint(x: x, y: y), unit: 2); return GuideStep(text: text, png: Markup.png(s)!, width: s.width, height: s.height) }
-            let g = [step(a, 1836, 1104, "Check the total, then click Submit"), step(b, 1836, 1104, "Click Export to save a copy for the file")]
+            let g = [step(a, 1796, 1006, "Check the total, then click Submit"), step(b, 1796, 1006, "Click Export to save a copy for the file")]
             await keep(GuideDoc.open(g, folder: folder, title: "Submit the monthly budget"), "guide")
             if let d = GuidePDF.make("Submit the monthly budget", g) { _ = try? Files.write(d, in: folder, name: "guide", ext: "pdf") }
             exit(0)
