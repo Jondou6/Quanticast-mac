@@ -53,7 +53,7 @@ enum Samples {
                 if let l = v.layer { sharpen(l, 3) }
                 try? draw(v, 3).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png")); print("ok     \(name): \(Int(v.bounds.width)) × \(Int(v.bounds.height)) points, key \(w.isKeyWindow), screen scale \(w.backingScaleFactor), window \(w.windowNumber)")
             }
-            func sheet(_ total: String, _ button: String) -> CGImage {
+            @MainActor func sheet(_ total: String, _ button: String) -> CGImage {
                 let r = ImageRenderer(content: StoreSheet(total: total, button: button).environment(\.colorScheme, .light)); r.scale = 2; return r.cgImage!
             }
             let m = AppModel.shared; try? await Task.sleep(nanoseconds: 1_500_000_000)
