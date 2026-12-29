@@ -203,7 +203,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate, AVCaptureAudio
 
     private func tick() {
         guard running, pausedAt == nil, let w = writer, let v = video, let a = adaptor else { return }
-        let fps = Int64(options.settings.fps), t = elapsed, frame = max(nextFrame, Int64(t * Double(fps)))
+        let fps = Int64(options.settings.fps), t = elapsed, frame = nextFrame == 0 ? 0 : max(nextFrame, Int64(t * Double(fps))) // the first picture is shown from the start, however late it was written
         if w.status == .failed || writeFailed { return stopped(RecorderError(title: "The recording stopped early", detail: w.error?.localizedDescription ?? "The disk couldn't be written to.")) }
         // The newest picture is written at a steady rate, also when nothing on screen changes. If the encoder is busy, a frame is skipped.
         if Double(frame) / Double(fps) <= t + 0.002, v.isReadyForMoreMediaData, let b = latest, a.append(b, withPresentationTime: CMTime(value: frame, timescale: CMTimeScale(fps))) { nextFrame = frame + 1 }

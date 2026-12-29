@@ -125,9 +125,6 @@ static bool fragment(const Buf &m, uint64_t moofAt, uint64_t limit, std::vector<
                 uint64_t gap = at - t->delay - t->dur; if (gap + t->d.back() > 0xFFFFFFFFu) return false;
                 t->d.back() += (uint32_t)gap; t->dur += gap;
             }
-            else { // the last picture was guessed too long: shorten it, or guesses would add up
-                uint64_t over = t->delay + t->dur - at; if (over && over < t->d.back()) { t->d.back() -= (uint32_t)over; t->dur -= over; }
-            }
         }
         uint64_t pos = base;
         for (auto &r : tk) if (r.type == cc("trun")) {
