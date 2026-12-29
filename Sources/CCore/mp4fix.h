@@ -210,7 +210,14 @@ static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
     return true;
 }
 
-static Result finish(FILE *f) {
+// lead: samples of silence the sound encoder put first, where the writer made up for them by showing the picture later (Apple's does,
+// 2112). Apple's players skip that silence by themselves, and then the picture is 44 ms late. So say it outright: skip it, no delay.
+static void lineUp(std::vector<Track> &tr, uint32_t lead) {
+    Track *s = nullptr; double least = 1e9; for (auto &t : tr) if (t.any) { if (t.nonSync) least = std::min(least, (double)t.delay / t.scale); else if (!s) s = &t; else return; }
+    if (!lead || !s || s->delay || s->dur <= lead || least > 1e8 || least < (double)lead / s->scale - .002) return;
+    s->skip = lead; s->ownEdit = true; for (auto &t : tr) if (t.any && t.nonSync) t.delay -= std::min(t.delay, (uint64_t)((double)lead / s->scale * t.scale + .5));
+}
+static Result finish(FILE *f, uint32_t lead = 0) {
     FSEEK(f, 0, SEEK_END); uint64_t size = FTELL(f), at = 0, moovAt = 0, good = 0, moof = 0;
     Buf moov; std::vector<Track> tr; std::vector<Box> top, k; bool understood = true, got = false;
     auto load = [&](uint64_t a, uint64_t n, Buf &b) { b.resize(n); FSEEK(f, a, SEEK_SET); return fread(b.data(), 1, n, f) == n; };
@@ -253,6 +260,7 @@ static Result finish(FILE *f) {
     if (!good) return NO_VIDEO;
     if (moov.size() < 16) return NOT_UNDERSTOOD;
 
+    lineUp(tr, lead);
     Buf o; if (!build(top, tr, o)) return NOT_UNDERSTOOD;
     if (good < size && !ftrunc(f, good)) return IO_ERROR;
     FSEEK(f, good, SEEK_SET);
