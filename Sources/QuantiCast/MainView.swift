@@ -7,11 +7,11 @@ enum Brand {
 }
 
 struct Pill: ButtonStyle {
-    var primary = false
+    var primary = false, bar = false // bar: beside other buttons, all the same height
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.fontWeight(.semibold).lineLimit(1).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: primary ? 44 : 32)
-            .foregroundStyle(primary ? Color.white : Color.primary).background(Capsule().fill(primary ? AnyShapeStyle(Brand.red.gradient) : AnyShapeStyle(Brand.card)))
+        c.label.fontWeight(.semibold).lineLimit(1).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: primary && !bar ? 44 : 32)
+            .foregroundStyle(primary ? Color.white : Color.primary).background(Capsule(style: .circular).fill(primary ? AnyShapeStyle(Brand.red.gradient) : AnyShapeStyle(Brand.card)))
             .brightness(c.isPressed ? -0.08 : 0).opacity(enabled ? 1 : 0.45).contentShape(Capsule())
     }
 }

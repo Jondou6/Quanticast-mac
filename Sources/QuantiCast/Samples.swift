@@ -42,7 +42,11 @@ enum Samples {
                 r.size = v.bounds.size; v.cacheDisplay(in: v.bounds, to: r); return r
             }
             // Text and lines are kept as pictures at the screen's own scale: have them drawn again, three times as fine.
-            func sharpen(_ l: CALayer, _ k: CGFloat) { l.contentsScale = k; if l.contents != nil || l.delegate != nil { l.setNeedsDisplay() }; l.sublayers?.forEach { sharpen($0, k) }; l.displayIfNeeded() }
+            func sharpen(_ l: CALayer, _ k: CGFloat) {
+                let old = l.contents; l.sublayers?.forEach { sharpen($0, k) }
+                if let old, CFGetTypeID(old as CFTypeRef) == CGImage.typeID { return } // a photo or icon, not drawn text
+                l.contentsScale = k; l.setNeedsDisplay(); l.displayIfNeeded(); if l.contents == nil { l.contents = old }
+            }
             func keep(_ w: NSWindow?, _ name: String) async {
                 guard let w, let v = w.contentView?.superview else { print("FAILED \(name)"); exit(1) }
                 NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); w.makeFirstResponder(nil); try? await Task.sleep(nanoseconds: 1_200_000_000)
@@ -50,7 +54,7 @@ enum Samples {
                 try? draw(v, 3).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png")); print("ok     \(name): \(Int(v.bounds.width)) × \(Int(v.bounds.height)) points, key \(w.isKeyWindow), screen scale \(w.backingScaleFactor), window \(w.windowNumber)")
             }
             func sheet(_ total: String, _ button: String) -> CGImage {
-                let v = NSHostingView(rootView: StoreSheet(total: total, button: button).environment(\.colorScheme, .light)); v.frame = NSRect(x: 0, y: 0, width: 1000, height: 600); v.layoutSubtreeIfNeeded(); return draw(v, 2).cgImage!
+                let r = ImageRenderer(content: StoreSheet(total: total, button: button).environment(\.colorScheme, .light)); r.scale = 2; return r.cgImage!
             }
             let m = AppModel.shared; try? await Task.sleep(nanoseconds: 1_500_000_000)
             for t in AppModel.Tab.allCases { m.tab = t; await keep(m.mainWindow, "main \(t.rawValue.lowercased())") }; m.tab = .record

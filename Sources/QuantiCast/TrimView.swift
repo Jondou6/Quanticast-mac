@@ -29,7 +29,7 @@ struct TrimView: View {
                 HStack {
                     Text(note).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle); Spacer()
                     if let s = saved { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([s]) }.buttonStyle(Pill()).frame(width: 140) }
-                    Button(saving ? "Saving…" : "Save copy", action: save).buttonStyle(Pill(primary: true)).frame(width: 140).disabled(saving || b - a < 0.2 || (a < 0.01 && b > length - 0.01))
+                    Button(saving ? "Saving…" : "Save copy", action: save).buttonStyle(Pill(primary: true, bar: true)).frame(width: 140).disabled(saving || b - a < 0.2 || (a < 0.01 && b > length - 0.01))
                 }
             }
         }

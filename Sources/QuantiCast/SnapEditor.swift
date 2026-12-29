@@ -45,8 +45,8 @@ struct SnapView: View {
             Divider()
             HStack(spacing: 10) {
                 Text(hint).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle); Spacer(minLength: 10)
-                if isStep { Button("Done", action: save).buttonStyle(Pill(primary: true)).frame(width: 110) } else {
-                    Toggle("Shadow border", isOn: $e.frame).toggleStyle(.switch).controlSize(.small).fixedSize(); Button("Copy", action: copy).buttonStyle(Pill()).frame(width: 96); Button("Save", action: save).buttonStyle(Pill(primary: true)).frame(width: 96)
+                if isStep { Button("Done", action: save).buttonStyle(Pill(primary: true, bar: true)).frame(width: 110) } else {
+                    Toggle("Shadow border", isOn: $e.frame).toggleStyle(.switch).controlSize(.small).fixedSize(); Button("Copy", action: copy).buttonStyle(Pill()).frame(width: 96); Button("Save", action: save).buttonStyle(Pill(primary: true, bar: true)).frame(width: 96)
                 }
             }.padding(.horizontal, 18).padding(.vertical, 8)
         }.tint(Brand.red).frame(minWidth: 800, minHeight: 480)
