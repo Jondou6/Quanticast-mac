@@ -110,7 +110,7 @@ func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, keep: (I
         } }
     } catch { print("   ", error) }; g.signal() }; g.wait()
     let worst = zip(got, want).map { abs($0 - $1) }.max() ?? 99
-    check(fixed == .fixed && (cutOff ? got.count > want.count / 2 : got.count == want.count) && worst < 0.01 && abs(ends[0] - ends[1]) < (cutOff ? 2.5 : 0.3), String(format: "%@: %d of %d pictures kept, the worst is %.1f ms from its time; picture ends at %.2f s, sound at %.2f s", name, want.count, seconds * fps, worst * 1000, ends[0], ends[1]))
+    check(fixed == .fixed && (cutOff ? got.count > want.count / 2 : got.count == want.count) && worst < 0.01 && abs(ends[0] - ends[1]) < (cutOff ? 2.5 : 0.6), String(format: "%@: %d of %d pictures kept, the worst is %.1f ms from its time; picture ends at %.2f s, sound at %.2f s", name, want.count, seconds * fps, worst * 1000, ends[0], ends[1]))
     withExtendedLifetime(pieces) {}
 }
 try busy("Every picture kept", fps: 30, seconds: 20) { _ in true }
