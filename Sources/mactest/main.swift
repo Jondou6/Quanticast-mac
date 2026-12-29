@@ -84,7 +84,15 @@ do {
 // The Mac recorder's file, when the Mac is too busy to keep every picture: the picture must stay with the sound.
 // Same writer settings as Recorder.openFile, and pictures are timed the same way, by the clock.
 final class Pieces: NSObject, AVAssetWriterDelegate { let f: FileHandle; init(_ f: FileHandle) { self.f = f }; func assetWriter(_ w: AVAssetWriter, didOutputSegmentData d: Data, segmentType: AVAssetSegmentType) { try? f.write(contentsOf: d) } }
-func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, keep: (Int) -> Bool) throws {
+// A clap: the picture turns white and the sound bursts at the same moment, about one second in. As a player shows it, they must meet.
+func claps(_ m: AVURLAsset) async throws -> (Double, Double) {
+    var clap = (-1.0, -9.0); let ig = AVAssetImageGenerator(asset: m); ig.requestedTimeToleranceBefore = .zero; ig.requestedTimeToleranceAfter = .zero
+    for ms in stride(from: 850, to: 1250, by: 4) { let c = try await ig.image(at: CMTime(value: Int64(ms), timescale: 1000)).image; if px(c, 320, 180).0 > 180 { clap.0 = Double(ms) / 1000; break } }
+    let r = try AVAssetReader(asset: m), o = AVAssetReaderAudioMixOutput(audioTracks: try await m.loadTracks(withMediaType: .audio), audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Mixer.rate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); r.add(o); r.startReading()
+    reading: while let b = o.copyNextSampleBuffer() { let t = b.presentationTimeStamp.seconds; var at = -1; try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { for i in 0..<b.numSamples where abs(p[i * 2]) > 0.3 { at = i; break } } }; if at >= 0 { clap.1 = t + Double(at) / Double(Mixer.rate); break reading } }
+    r.cancelReading(); return clap
+}
+func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, trimmed: Bool = false, keep: (Int) -> Bool) throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("busy-\(UUID().uuidString)"), (u, file) = try Files.create(in: dir, name: name, ext: "mp4"), pieces = Pieces(file)
     let a = AVAssetWriter(contentType: .mpeg4Movie); a.outputFileTypeProfile = .mpeg4AppleHLS; a.preferredOutputSegmentInterval = CMTime(value: 2, timescale: 1); a.initialSegmentStartTime = .zero; a.delegate = pieces
     let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_000_000, AVVideoExpectedSourceFrameRateKey: fps, AVVideoMaxKeyFrameIntervalDurationKey: 2, AVVideoAllowFrameReorderingKey: false, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel] as [String: Any]])
@@ -100,8 +108,8 @@ func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, keep: (I
     func ready(_ i: AVAssetWriterInput) { while !i.isReadyForMoreMediaData && a.status == .writing { usleep(1000) } }
     var want: [Double] = [], at = 0
     for i in 0..<(seconds * fps) {
-        if keep(i) || i == fps { ready(v); if ad.append(i >= fps && i < 2 * fps ? white! : pic!, withPresentationTime: CMTime(value: Int64(i), timescale: CMTimeScale(fps))) { want.append(Double(i) / Double(fps)) } }
-        while at + 1024 <= (i + 1) * Mixer.rate / fps { ready(s); if let b = PhoneWriter.buffer((0..<2048).map { let n = at + $0 / 2; return n >= Mixer.rate && n < 2 * Mixer.rate ? (n / 24 % 2 == 0 ? 0.6 : -0.6) : 0.01 }, at: Int64(at), f!) { s.append(b) }; at += 1024 }
+        if keep(i) || i == fps || i == 5 * fps { ready(v); if ad.append(i / fps == 1 || i / fps == 5 ? white! : pic!, withPresentationTime: CMTime(value: Int64(i), timescale: CMTimeScale(fps))) { want.append(Double(i) / Double(fps)) } }
+        while at + 1024 <= (i + 1) * Mixer.rate / fps { ready(s); if let b = PhoneWriter.buffer((0..<2048).map { let n = at + $0 / 2; return n / Mixer.rate == 1 || n / Mixer.rate == 5 ? (n / 24 % 2 == 0 ? 0.6 : -0.6) : 0.01 }, at: Int64(at), f!) { s.append(b) }; at += 1024 }
     }
     if cutOff { usleep(1_500_000) } else { v.markAsFinished(); s.markAsFinished(); let g = DispatchSemaphore(value: 0); a.finishWriting { g.signal() }; g.wait() }
     let fixed = Movie.finish(u); let g = DispatchSemaphore(value: 0); var got: [Double] = [], ends = [0.0, 0.0], shift = [0.0, 0.0], clap = [-1.0, -9.0]
@@ -112,19 +120,18 @@ func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, keep: (I
             let g = try await x.load(.segments).first { !$0.isEmpty }?.timeMapping; shift[k] = (g?.target.start.seconds ?? 0) - (g?.source.start.seconds ?? 0)
             if k == 0 { let r = try AVAssetReader(asset: m), o = AVAssetReaderTrackOutput(track: x, outputSettings: nil); r.add(o); r.startReading(); while let b = o.copyNextSampleBuffer() { if b.numSamples > 0 { got.append(b.presentationTimeStamp.seconds) } } }
         } }
-        // A clap: the picture turns white and the sound bursts at the same moment, one second in. As a player shows it, they must meet.
-        let ig = AVAssetImageGenerator(asset: m); ig.requestedTimeToleranceBefore = .zero; ig.requestedTimeToleranceAfter = .zero
-        for ms in stride(from: 850, to: 1250, by: 4) { let c = try await ig.image(at: CMTime(value: Int64(ms), timescale: 1000)).image; if px(c, 320, 180).0 > 180 { clap[0] = Double(ms) / 1000; break } }
-        let r = try AVAssetReader(asset: m), o = AVAssetReaderAudioMixOutput(audioTracks: try await m.loadTracks(withMediaType: .audio), audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Mixer.rate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); r.add(o); r.startReading()
-        reading: while let b = o.copyNextSampleBuffer() { let t = b.presentationTimeStamp.seconds; var at = -1; try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { for i in 0..<b.numSamples where abs(p[i * 2]) > 0.3 { at = i; break } } }; if at >= 0 { clap[1] = t + Double(at) / Double(Mixer.rate); break reading } }
-        r.cancelReading()
+        (clap[0], clap[1]) = try await claps(m)
+        if trimmed { // cut to 4...8 s, where the second clap is again one second in
+            let cut = dir.appendingPathComponent("cut.mp4"); check(Movie(u)?.trim(to: cut, from: 4, to: 8) == true, "\(name): trimmed"); let c = try await claps(AVURLAsset(url: cut))
+            check(abs(c.0 - c.1) < 0.025, String(format: "   trimmed, the picture claps at %.3f s and the sound at %.3f s", c.0, c.1))
+        }
     } catch { print("   ", error) }; g.signal() }; g.wait()
     let worst = zip(got, want).map { abs(($0 - got[0]) - ($1 - want[0])) }.max() ?? 99
     check(fixed == .fixed && (cutOff ? got.count > want.count / 2 : got.count == want.count) && worst < 0.01 && abs(ends[0] - ends[1]) < (cutOff ? 2.5 : 0.6), String(format: "%@: %d of %d pictures kept, the worst is %.1f ms from its time; picture ends at %.2f s, sound at %.2f s", name, want.count, seconds * fps, worst * 1000, ends[0], ends[1]))
     check(abs(clap[0] - clap[1]) < 0.025, String(format: "   in the player the picture claps at %.3f s and the sound at %.3f s (tracks moved by %.4f and %.4f s)", clap[0], clap[1], shift[0], shift[1]))
     withExtendedLifetime(pieces) {}
 }
-try busy("Every picture kept", fps: 30, seconds: 20) { _ in true }
+try busy("Every picture kept", fps: 30, seconds: 20, trimmed: true) { _ in true }
 try busy("A third skipped, 5 minutes", fps: 30, seconds: 300) { ($0 * 7919) % 97 >= 32 }
 try busy("The last pictures of each piece skipped", fps: 30, seconds: 120) { $0 % 60 < 45 }
 try busy("The first pictures of each piece skipped", fps: 15, seconds: 120) { $0 == 0 || $0 % 30 > 9 }

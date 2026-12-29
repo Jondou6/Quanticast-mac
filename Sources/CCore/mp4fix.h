@@ -158,6 +158,13 @@ static bool fragment(const Buf &m, uint64_t moofAt, uint64_t limit, std::vector<
     return true;
 }
 
+// Says the sound's start is given exactly by the edit list. Without this, Apple's players also skip the encoder's usual 2112 samples
+// of silence by themselves, on top of the edit list, and the sound comes 44 ms early.
+static void preroll(Buf &o, const Track &t) {
+    { Scope s(o, cc("sgpd")); w32(o, 1u << 24); w32(o, cc("roll")); w32(o, 2); w32(o, 1); o.push_back(0xFF); o.push_back(0xFF); } // each frame needs the one before it
+    Scope s(o, cc("sbgp")); w32(o, 0); w32(o, cc("roll")); w32(o, 1); w32(o, (uint32_t)t.size.size()); w32(o, 1);
+}
+
 // Writes a complete "moov" index for the given tracks.
 static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
     const Box *mh = find(top, "mvhd"); if (!mh || mh->end - mh->body < 24) return false;
@@ -200,7 +207,8 @@ static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
                             if (z.type != cc("stbl")) { put(o, z.p, z.end - z.p); continue; }
                             Scope s3(o, z.type); if (!kids(z.body, z.end, e)) return false;
                             const Box *sd = find(e, "stsd"); if (!sd) return false;
-                            put(o, sd->p, sd->end - sd->p); tables(o, t);
+                            put(o, sd->p, sd->end - sd->p); tables(o, t); const Box *hd = find(c, "hdlr");
+                            if ((gap || t.ownEdit) && hd && hd->end - hd->body >= 12 && r32(hd->body + 8) == cc("soun")) preroll(o, t);
                         }
                     }
                 } else put(o, x.p, x.end - x.p);
