@@ -31,6 +31,7 @@ jobs:
       - run: swift run -c release coretest && swift run mactest
 
   record:
+    if: github.event_name == 'workflow_dispatch' # takes several minutes; run by hand after changes to the recorder
     runs-on: macos-26-intel # the Apple silicon machines are often all taken
     timeout-minutes: 30
     steps:

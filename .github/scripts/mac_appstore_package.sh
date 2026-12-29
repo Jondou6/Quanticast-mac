@@ -13,6 +13,7 @@ sign() { # bundle, bundle id, entitlements
   # What Xcode notes about the tools used; the store expects it
   local p="$1/Contents/Info.plist" sdk=$(xcrun --sdk macosx --show-sdk-version) sdkb=$(xcrun --sdk macosx --show-sdk-build-version) xc=$(xcodebuild -version | awk '/^Xcode/{split($2,v,"."); printf "%02d%d%d", v[1], v[2], v[3]}') xb=$(xcodebuild -version | awk '/Build/{print $3}')
   for kv in "DTPlatformName macosx" "DTPlatformVersion $sdk" "DTSDKName macosx$sdk" "DTSDKBuild $sdkb" "DTXcode $xc" "DTXcodeBuild $xb" "BuildMachineOSBuild $(sw_vers -buildVersion)"; do plutil -replace ${kv% *} -string "${kv#* }" "$p"; done
+  chmod -R a+rX "$1" # every account on the Mac has to be able to read the app
   xattr -cr "$1"; codesign --force --timestamp --options runtime --entitlements "$e" --sign "$APPCERT" "$1"
 }
 sign "$EXT" $ID.safari Support/Safari/Safari-mac.entitlements
