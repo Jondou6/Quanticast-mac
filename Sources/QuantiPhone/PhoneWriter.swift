@@ -68,7 +68,7 @@ public final class PhoneWriter: NSObject, AVAssetWriterDelegate {
             guard let c = mixer.take(upTo: limit), let b = PhoneWriter.buffer(c.samples, at: c.start, f) else { return }; i.append(b)
         }
     }
-    static func buffer(_ s: [Float], at: Int64, _ f: CMAudioFormatDescription) -> CMSampleBuffer? {
+    public static func buffer(_ s: [Float], at: Int64, _ f: CMAudioFormatDescription) -> CMSampleBuffer? {
         let bytes = s.count * 4; var block: CMBlockBuffer?, out: CMSampleBuffer?
         guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == 0, let block, s.withUnsafeBytes({ CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes) }) == 0,
               CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block, formatDescription: f, sampleCount: s.count / 2, presentationTimeStamp: CMTime(value: at, timescale: CMTimeScale(Mixer.rate)), packetDescriptions: nil, sampleBufferOut: &out) == 0 else { return nil }
