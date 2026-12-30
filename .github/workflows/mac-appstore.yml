@@ -1,5 +1,6 @@
 # Prepares the Mac App Store version: reports where it stands in App Store Connect, builds the app, signs it for the
-# Mac App Store and has Apple check the package. It never uploads a build and never submits anything for review.
+# Mac App Store and has Apple check the package. With the line "upload" in .github/run/mac-appstore it also uploads the build
+# and puts it and the pictures in Store/mac into the draft. It never submits anything for review.
 # Each run makes its own certificates and profiles through the API key and revokes them at the end, like the iPhone one.
 name: Mac App Store package
 on:
@@ -48,6 +49,9 @@ jobs:
   package:
     runs-on: macos-26-intel # the Apple silicon machines are often all taken
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.upload.outputs.CFBundleShortVersionString }}
+      build: ${{ steps.upload.outputs.CFBundleVersion }}
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -78,6 +82,14 @@ jobs:
           xcrun altool --validate-app -f dist/QuantiClip.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee validate.log
           test "${PIPESTATUS[0]}" = 0
 
+      - name: Upload the build, only when asked to (it is not submitted)
+        id: upload
+        run: |
+          grep -qx upload .github/run/mac-appstore || { echo "Not asked to upload"; exit 0; }
+          xcrun altool --upload-app -f dist/QuantiClip.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee upload.log
+          test "${PIPESTATUS[0]}" = 0 && ! grep -q "ERROR" upload.log
+          for k in CFBundleShortVersionString CFBundleVersion; do echo "$k=$(plutil -extract $k raw dist/QuantiClip.app/Contents/Info.plist)" >> "$GITHUB_OUTPUT"; done
+
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -92,3 +104,20 @@ jobs:
           [ -f "${ASC_KEY_PATH:-/nonexistent}" ] && "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc_sign_mac.py cleanup
           security delete-keychain "${KEYCHAIN:-none}" 2>/dev/null || true
           rm -rf "$RUNNER_TEMP/AuthKey.p8" ~/.appstoreconnect "$RUNNER_TEMP/signing-mac"
+
+  draft:
+    needs: package
+    if: needs.package.outputs.build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pyjwt cryptography
+      - name: Fill in the draft (it is not submitted)
+        run: /tmp/v/bin/python .github/scripts/asc_draft_mac.py "${{ needs.package.outputs.version }}" "${{ needs.package.outputs.build }}"
+      - if: always()
+        run: /tmp/v/bin/python .github/scripts/asc_state.py
