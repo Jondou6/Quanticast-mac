@@ -1,8 +1,11 @@
 # Builds the app on one of GitHub's Macs after each upload, or by hand from the Actions tab.
 name: Mac build
 on:
+  # PAUSED 2027-01-01: the GitHub Actions allowance is used up, and Mac minutes are billed even on
+  # public repositories. This no longer runs on every push to main; start it by hand from Actions,
+  # "Mac build", Run workflow, or push to try-mac. To undo, put main back in the list below.
   push:
-    branches: [main, try-mac]
+    branches: [try-mac]
   workflow_dispatch:
 permissions:
   contents: read
