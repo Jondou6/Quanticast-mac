@@ -81,4 +81,61 @@ do {
     let side = SampleBroadcast.write(to: dir, name: "Side", seconds: 2, turned: .left); if let u = side.url { _ = Movie.finish(u); check(look(u).2.b != 0, "held sideways, the video is turned") }
     let cut = SampleBroadcast.write(to: dir, name: "Cut", seconds: 7, stopEarly: true); if let u = cut.url { let f = Movie.finish(u), r = look(u); check(f == .fixed && r.0 > 2.5, String(format: "cut off after 7 s, %.1f s are kept", r.0)) }
 }
+// The Mac recorder's file, when the Mac is too busy to keep every picture: the picture must stay with the sound.
+// Same writer settings as Recorder.openFile, and pictures are timed the same way, by the clock.
+final class Pieces: NSObject, AVAssetWriterDelegate { let f: FileHandle; init(_ f: FileHandle) { self.f = f }; func assetWriter(_ w: AVAssetWriter, didOutputSegmentData d: Data, segmentType: AVAssetSegmentType) { try? f.write(contentsOf: d) } }
+// A clap: the picture turns white and the sound bursts at the same moment, about one second in. As a player shows it, they must meet.
+func claps(_ m: AVURLAsset) async throws -> (Double, Double) {
+    var clap = (-1.0, -9.0); let ig = AVAssetImageGenerator(asset: m); ig.requestedTimeToleranceBefore = .zero; ig.requestedTimeToleranceAfter = .zero
+    for ms in stride(from: 850, to: 1250, by: 4) { let c = try await ig.image(at: CMTime(value: Int64(ms), timescale: 1000)).image; if px(c, 320, 180).0 > 180 { clap.0 = Double(ms) / 1000; break } }
+    let r = try AVAssetReader(asset: m), o = AVAssetReaderAudioMixOutput(audioTracks: try await m.loadTracks(withMediaType: .audio), audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Mixer.rate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]); r.add(o); r.startReading()
+    reading: while let b = o.copyNextSampleBuffer() { let t = b.presentationTimeStamp.seconds; var at = -1; try b.withAudioBufferList { l, _ in if let p = l.first?.mData?.assumingMemoryBound(to: Float.self) { for i in 0..<b.numSamples where abs(p[i * 2]) > 0.3 { at = i; break } } }; if at >= 0 { clap.1 = t + Double(at) / Double(Mixer.rate); break reading } }
+    r.cancelReading(); return clap
+}
+func busy(_ name: String, fps: Int, seconds: Int, cutOff: Bool = false, trimmed: Bool = false, keep: (Int) -> Bool) throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("busy-\(UUID().uuidString)"), (u, file) = try Files.create(in: dir, name: name, ext: "mp4"), pieces = Pieces(file)
+    let a = AVAssetWriter(contentType: .mpeg4Movie); a.outputFileTypeProfile = .mpeg4AppleHLS; a.preferredOutputSegmentInterval = CMTime(value: 2, timescale: 1); a.initialSegmentStartTime = .zero; a.delegate = pieces
+    let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_000_000, AVVideoExpectedSourceFrameRateKey: fps, AVVideoMaxKeyFrameIntervalDurationKey: 2, AVVideoAllowFrameReorderingKey: false, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel] as [String: Any]])
+    let s = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Mixer.rate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 96_000])
+    v.expectsMediaDataInRealTime = true; s.expectsMediaDataInRealTime = true; a.add(v); a.add(s)
+    let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: nil)
+    var d = AudioStreamBasicDescription(mSampleRate: Double(Mixer.rate), mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 8, mFramesPerPacket: 1, mBytesPerFrame: 8, mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0), f: CMAudioFormatDescription?
+    CMAudioFormatDescriptionCreate(allocator: nil, asbd: &d, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &f)
+    guard a.startWriting() else { check(false, "\(name): the writer started"); return }; a.startSession(atSourceTime: .zero)
+    var pic: CVPixelBuffer?, white: CVPixelBuffer?; CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &white)
+    CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pic)
+    for (b, y) in [(pic!, Int32(30)), (white!, Int32(235))] { CVPixelBufferLockBaseAddress(b, []); for (p, v) in [(0, y), (1, Int32(128))] { memset(CVPixelBufferGetBaseAddressOfPlane(b, p), v, CVPixelBufferGetBytesPerRowOfPlane(b, p) * CVPixelBufferGetHeightOfPlane(b, p)) }; CVPixelBufferUnlockBaseAddress(b, []) }
+    func ready(_ i: AVAssetWriterInput) { while !i.isReadyForMoreMediaData && a.status == .writing { usleep(1000) } }
+    var want: [Double] = [], at = 0
+    for i in 0..<(seconds * fps) {
+        if keep(i) || i == fps || i == 5 * fps { ready(v); if ad.append(i / fps == 1 || i / fps == 5 ? white! : pic!, withPresentationTime: CMTime(value: Int64(i), timescale: CMTimeScale(fps))) { want.append(Double(i) / Double(fps)) } }
+        while at + 1024 <= (i + 1) * Mixer.rate / fps { ready(s); if let b = PhoneWriter.buffer((0..<2048).map { let n = at + $0 / 2; return n / Mixer.rate == 1 || n / Mixer.rate == 5 ? (n / 24 % 2 == 0 ? 0.6 : -0.6) : 0.01 }, at: Int64(at), f!) { s.append(b) }; at += 1024 }
+    }
+    if cutOff { usleep(1_500_000) } else { v.markAsFinished(); s.markAsFinished(); let g = DispatchSemaphore(value: 0); a.finishWriting { g.signal() }; g.wait() }
+    let fixed = Movie.finish(u); let g = DispatchSemaphore(value: 0); var got: [Double] = [], ends = [0.0, 0.0], shift = [0.0, 0.0], clap = [-1.0, -9.0]
+    Task { do {
+        let m = AVURLAsset(url: u); for (k, t) in [AVMediaType.video, .audio].enumerated() { if let x = try await m.loadTracks(withMediaType: t).first {
+            ends[k] = try await x.load(.timeRange).end.seconds
+            // Where the track sits in the finished film: it can start late, or skip its encoder's lead-in
+            let g = try await x.load(.segments).first { !$0.isEmpty }?.timeMapping; shift[k] = (g?.target.start.seconds ?? 0) - (g?.source.start.seconds ?? 0)
+            if k == 0 { let r = try AVAssetReader(asset: m), o = AVAssetReaderTrackOutput(track: x, outputSettings: nil); r.add(o); r.startReading(); while let b = o.copyNextSampleBuffer() { if b.numSamples > 0 { got.append(b.presentationTimeStamp.seconds) } } }
+        } }
+        (clap[0], clap[1]) = try await claps(m)
+        if trimmed { // cut to 4...8 s, where the second clap is again one second in
+            let cut = dir.appendingPathComponent("cut.mp4"); check(Movie(u)?.trim(to: cut, from: 4, to: 8) == true, "\(name): trimmed"); let c = try await claps(AVURLAsset(url: cut))
+            check(abs(c.0 - c.1) < 0.025, String(format: "   trimmed, the picture claps at %.3f s and the sound at %.3f s", c.0, c.1))
+        }
+    } catch { print("   ", error) }; g.signal() }; g.wait()
+    let worst = zip(got, want).map { abs(($0 - got[0]) - ($1 - want[0])) }.max() ?? 99
+    check(fixed == .fixed && (cutOff ? got.count > want.count / 2 : got.count == want.count) && worst < 0.01 && abs(ends[0] - ends[1]) < (cutOff ? 2.5 : 0.6), String(format: "%@: %d of %d pictures kept, the worst is %.1f ms from its time; picture ends at %.2f s, sound at %.2f s", name, want.count, seconds * fps, worst * 1000, ends[0], ends[1]))
+    check(abs(clap[0] - clap[1]) < 0.025, String(format: "   in the player the picture claps at %.3f s and the sound at %.3f s (tracks moved by %.4f and %.4f s)", clap[0], clap[1], shift[0], shift[1]))
+    withExtendedLifetime(pieces) {}
+}
+try busy("Every picture kept", fps: 30, seconds: 20, trimmed: true) { _ in true }
+try busy("A third skipped, 5 minutes", fps: 30, seconds: 300) { ($0 * 7919) % 97 >= 32 }
+try busy("The last pictures of each piece skipped", fps: 30, seconds: 120) { $0 % 60 < 45 }
+try busy("The first pictures of each piece skipped", fps: 15, seconds: 120) { $0 == 0 || $0 % 30 > 9 }
+try busy("Stuck for seven seconds", fps: 30, seconds: 40) { $0 < 400 || $0 > 610 }
+try busy("A third skipped, then cut off", fps: 30, seconds: 60, cutOff: true) { ($0 * 7919) % 97 >= 32 }
+try busy("Half a second without a first picture", fps: 30, seconds: 20) { $0 >= 15 }
 print(bad == 0 ? "All good on the Mac." : "\(bad) failed."); exit(bad == 0 ? 0 : 1)

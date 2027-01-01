@@ -203,7 +203,8 @@ final class AppModel: ObservableObject {
 
     // MARK: Save folder under the App Sandbox
     // A sandboxed app (Mac App Store) can only write to folders the person picked, and only if it keeps a
-    // security-scoped bookmark for them. By default it saves in Documents/QuantiClip inside its own container.
+    // security-scoped bookmark for them. The Movies folder is allowed by an entitlement, so recordings go to
+    // Movies/QuantiClip, where people find them. Documents inside the app's container is only the fallback.
 
     static var sandboxed: Bool {
         ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
@@ -236,8 +237,10 @@ final class AppModel: ObservableObject {
             }
             // A folder saved by the unsandboxed app can't be written to without being picked again.
             d.removeObject(forKey: "Folder")
-            // Container Movies, Desktop, Downloads and Pictures are symlinks to the real folders, which the
-            // sandbox cannot write to. Documents is a real folder inside the container.
+            // The container's Movies is a link to the real folder; following it gives a path worth showing.
+            let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath().appendingPathComponent("QuantiClip")
+            try? FileManager.default.createDirectory(at: movies, withIntermediateDirectories: true)
+            if FileManager.default.isWritableFile(atPath: movies.path) { return movies }
             let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("QuantiClip")
             try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
             return docs

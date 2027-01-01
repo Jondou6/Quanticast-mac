@@ -27,7 +27,8 @@ struct QuantiCastApp: App {
 }
 
 final class Delegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ n: Notification) { if let i = CommandLine.arguments.firstIndex(of: "--samples"), CommandLine.arguments.count > i + 1 { Samples.make(URL(fileURLWithPath: CommandLine.arguments[i + 1])) } }
+    func applicationDidFinishLaunching(_ n: Notification) { if let i = CommandLine.arguments.firstIndex(of: "--samples"), CommandLine.arguments.count > i + 1 { Samples.make(URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
+        if let i = CommandLine.arguments.firstIndex(of: "--store-pictures"), CommandLine.arguments.count > i + 1 { Samples.storePictures(URL(fileURLWithPath: CommandLine.arguments[i + 1])) } }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { AppModel.shared.phase == .idle && !AppModel.shared.guiding }
     /// Quitting while recording saves first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

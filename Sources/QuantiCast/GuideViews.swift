@@ -20,7 +20,7 @@ struct GuideBarView: View {
         HStack(spacing: 8) {
             Circle().fill(r.paused ? Color.secondary : Brand.red).frame(width: 10, height: 10)
             Text(r.paused ? "Paused" : r.count == 0 ? "Click through your task" : "\(r.count) \(r.count == 1 ? "step" : "steps")").font(.system(size: 13.5, weight: .semibold)).lineLimit(1).fixedSize(); Spacer(minLength: 4)
-            Button(r.paused ? "Resume" : "Pause") { r.paused.toggle() }.buttonStyle(Pill()).frame(width: 84); Button("Undo") { r.undo() }.buttonStyle(Pill()).frame(width: 72).disabled(r.count == 0); Button("Done", action: done).buttonStyle(Pill(primary: true)).frame(width: 78)
+            Button(r.paused ? "Resume" : "Pause") { r.paused.toggle() }.buttonStyle(Pill()).frame(width: 84); Button("Undo") { r.undo() }.buttonStyle(Pill()).frame(width: 72).disabled(r.count == 0); Button("Done", action: done).buttonStyle(Pill(primary: true, bar: true)).frame(width: 78)
         }.font(.system(size: 12.5)).padding(.horizontal, 16).frame(width: 440, height: 56).background(RoundedRectangle(cornerRadius: 18).fill(.regularMaterial)).tint(Brand.red)
     }
 }
@@ -49,8 +49,8 @@ final class GuideDoc: ObservableObject {
         guard let d, let u = try? Files.write(d, in: folder, name: GuideExport.fileName(name), ext: ext) else { note = "This folder can't be written to. Choose another with Save to."; return false }
         last = u; changed = false; note = "Saved \(u.lastPathComponent)"; return true
     }
-    @discardableResult static func open(_ s: [GuideStep], folder: URL) -> NSWindow {
-        let g = GuideDoc(s, folder: folder)
+    @discardableResult static func open(_ s: [GuideStep], folder: URL, title: String? = nil) -> NSWindow {
+        let g = GuideDoc(s, folder: folder); if let title { g.title = title }
         return Document.show("Guide", NSHostingController(rootView: GuideView(g: g)), size: CGSize(width: 860, height: 780), least: CGSize(width: 620, height: 440), ask: ("Save this guide as a PDF?", "Once this window closes, the guide can only be changed in a saved Word file.", "Save"), unsaved: { g.changed && !g.steps.isEmpty }, save: { g.save(.pdf) })
     }
 }
@@ -71,7 +71,7 @@ struct GuideView: View {
                 Text(g.note).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle); Spacer(minLength: 8)
                 if let u = g.last { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([u]) }.buttonStyle(Pill()).frame(width: 136) }
                 Text("Save as").font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize()
-                ForEach(GuideDoc.Kind.allCases, id: \.self) { k in Button(k.rawValue) { g.save(k) }.buttonStyle(Pill(primary: k == .pdf)).frame(width: k == .web ? 104 : 72).disabled(g.steps.isEmpty) }
+                ForEach(GuideDoc.Kind.allCases, id: \.self) { k in Button(k.rawValue) { g.save(k) }.buttonStyle(Pill(primary: k == .pdf, bar: true)).frame(width: k == .web ? 104 : 72).disabled(g.steps.isEmpty) }
             }.font(.system(size: 12.5)).padding(.horizontal, 18).padding(.vertical, 8)
         }.tint(Brand.red).frame(minWidth: 620, minHeight: 440)
     }

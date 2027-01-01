@@ -7,11 +7,11 @@ enum Brand {
 }
 
 struct Pill: ButtonStyle {
-    var primary = false
+    var primary = false, bar = false // bar: beside other buttons, all the same height
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.fontWeight(.semibold).lineLimit(1).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: primary ? 44 : 32)
-            .foregroundStyle(primary ? Color.white : Color.primary).background(Capsule().fill(primary ? AnyShapeStyle(Brand.red.gradient) : AnyShapeStyle(Brand.card)))
+        c.label.fontWeight(.semibold).lineLimit(1).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: primary && !bar ? 44 : 32)
+            .foregroundStyle(primary ? Color.white : Color.primary).background(Capsule(style: .circular).fill(primary ? AnyShapeStyle(Brand.red.gradient) : AnyShapeStyle(Brand.card)))
             .brightness(c.isPressed ? -0.08 : 0).opacity(enabled ? 1 : 0.45).contentShape(Capsule())
     }
 }
@@ -59,20 +59,20 @@ struct MainView: View {
                 }
             }.font(.system(size: 15)).frame(height: 44).padding(.horizontal, 40)
             card {
-                row("Use for") { Picker("Use for", selection: $m.mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).frame(width: 180) }
+                row("Use for") { Picker("Use for", selection: $m.mode) { ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).frame(width: 180, alignment: .trailing) }
                 Divider()
-                row("Record") { Picker("Record", selection: $m.settings.source) { ForEach(m.sources) { Text($0.name).tag($0.id) } }.frame(maxWidth: 240) }
+                row("Record") { Picker("Record", selection: $m.settings.source) { ForEach(m.sources) { Text($0.name).tag($0.id) } }.frame(maxWidth: 240, alignment: .trailing) }
                 Divider()
-                row("Quality") { Text(m.sizeNote).font(.system(size: 12)).foregroundStyle(.secondary); Picker("Quality", selection: $m.settings.quality) { ForEach(Quality.allCases, id: \.self) { Text($0.name) } }.frame(width: 130) }
+                row("Quality") { Text(m.sizeNote).font(.system(size: 12)).foregroundStyle(.secondary); Picker("Quality", selection: $m.settings.quality) { ForEach(Quality.allCases, id: \.self) { Text($0.name) } }.frame(width: 130, alignment: .trailing) }
                 Divider()
-                row("Smoothness") { Picker("Smoothness", selection: $m.settings.fps) { ForEach([15, 30, 60], id: \.self) { Text("\($0) frames per second") } }.frame(width: 190) }
+                row("Smoothness") { Picker("Smoothness", selection: $m.settings.fps) { ForEach([15, 30, 60], id: \.self) { Text("\($0) frames per second") } }.frame(width: 190, alignment: .trailing) }
             }.disabled(!idle)
             card {
                 row("Computer sound") { if recording && m.settings.sound { Meter(level: m.live.sound).frame(width: 150) }; toggle("Computer sound", $m.settings.sound) }
                 Divider()
                 row("Microphone") {
                     if recording && m.settings.mic { Meter(level: m.live.mic).frame(width: 150) }
-                    else if m.settings.mic { Picker("Microphone", selection: $m.micID) { Text("Default").tag(""); ForEach(m.mics, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) } }.frame(maxWidth: 190).disabled(!idle) }
+                    else if m.settings.mic { Picker("Microphone", selection: $m.micID) { Text("Default").tag(""); ForEach(m.mics, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) } }.frame(maxWidth: 190, alignment: .trailing).disabled(!idle) }
                     toggle("Microphone", $m.settings.mic)
                 }
                 Divider()

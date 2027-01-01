@@ -158,6 +158,13 @@ static bool fragment(const Buf &m, uint64_t moofAt, uint64_t limit, std::vector<
     return true;
 }
 
+// Says the sound's start is given exactly by the edit list. Without this, Apple's players also skip the encoder's usual 2112 samples
+// of silence by themselves, on top of the edit list, and the sound comes 44 ms early.
+static void preroll(Buf &o, const Track &t) {
+    { Scope s(o, cc("sgpd")); w32(o, 1u << 24); w32(o, cc("roll")); w32(o, 2); w32(o, 1); o.push_back(0xFF); o.push_back(0xFF); } // each frame needs the one before it
+    Scope s(o, cc("sbgp")); w32(o, 0); w32(o, cc("roll")); w32(o, 1); w32(o, (uint32_t)t.size.size()); w32(o, 1);
+}
+
 // Writes a complete "moov" index for the given tracks.
 static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
     const Box *mh = find(top, "mvhd"); if (!mh || mh->end - mh->body < 24) return false;
@@ -200,7 +207,8 @@ static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
                             if (z.type != cc("stbl")) { put(o, z.p, z.end - z.p); continue; }
                             Scope s3(o, z.type); if (!kids(z.body, z.end, e)) return false;
                             const Box *sd = find(e, "stsd"); if (!sd) return false;
-                            put(o, sd->p, sd->end - sd->p); tables(o, t);
+                            put(o, sd->p, sd->end - sd->p); tables(o, t); const Box *hd = find(c, "hdlr");
+                            if ((gap || t.ownEdit) && hd && hd->end - hd->body >= 12 && r32(hd->body + 8) == cc("soun")) preroll(o, t);
                         }
                     }
                 } else put(o, x.p, x.end - x.p);
@@ -210,7 +218,14 @@ static bool build(const std::vector<Box> &top, std::vector<Track> &tr, Buf &o) {
     return true;
 }
 
-static Result finish(FILE *f) {
+// lead: samples of silence the sound encoder put first, where the writer made up for them by showing the picture later (Apple's does,
+// 2112). Apple's players skip that silence by themselves, and then the picture is 44 ms late. So say it outright: skip it, no delay.
+static void lineUp(std::vector<Track> &tr, uint32_t lead) {
+    Track *s = nullptr; double least = 1e9; for (auto &t : tr) if (t.any) { if (t.nonSync) least = std::min(least, (double)t.delay / t.scale); else if (!s) s = &t; else return; }
+    if (!lead || !s || s->delay || s->dur <= lead || least > 1e8 || least < (double)lead / s->scale - .002) return;
+    s->skip = lead; s->ownEdit = true; for (auto &t : tr) if (t.any && t.nonSync) t.delay -= std::min(t.delay, (uint64_t)((double)lead / s->scale * t.scale + .5));
+}
+static Result finish(FILE *f, uint32_t lead = 0) {
     FSEEK(f, 0, SEEK_END); uint64_t size = FTELL(f), at = 0, moovAt = 0, good = 0, moof = 0;
     Buf moov; std::vector<Track> tr; std::vector<Box> top, k; bool understood = true, got = false;
     auto load = [&](uint64_t a, uint64_t n, Buf &b) { b.resize(n); FSEEK(f, a, SEEK_SET); return fread(b.data(), 1, n, f) == n; };
@@ -253,6 +268,7 @@ static Result finish(FILE *f) {
     if (!good) return NO_VIDEO;
     if (moov.size() < 16) return NOT_UNDERSTOOD;
 
+    lineUp(tr, lead);
     Buf o; if (!build(top, tr, o)) return NOT_UNDERSTOOD;
     if (good < size && !ftrunc(f, good)) return IO_ERROR;
     FSEEK(f, good, SEEK_SET);

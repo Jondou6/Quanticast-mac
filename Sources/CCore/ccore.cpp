@@ -2,7 +2,7 @@
 #include "mp4fix.h"
 struct qc_movie { FILE *f; mp4fix::Movie m; };
 extern "C" {
-int32_t qc_finish(const char *path) { FILE *f = fopen(path, "r+b"); if (!f) return 4; int r = mp4fix::finish(f); fclose(f); return r; }
+int32_t qc_finish(const char *path) { FILE *f = fopen(path, "r+b"); if (!f) return 4; int r = mp4fix::finish(f, 2112); fclose(f); return r; }
 qc_movie *qc_open(const char *path) { FILE *f = fopen(path, "rb"); if (!f) return nullptr; auto *q = new qc_movie{f, {}}; if (!mp4fix::openMovie(f, q->m)) { fclose(f); delete q; return nullptr; } return q; }
 double qc_length(const qc_movie *q) { return q->m.length; }
 int32_t qc_key_count(const qc_movie *q) { return (int32_t)q->m.keys.size(); }

@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if ! xcrun --find swift >/dev/null 2>&1; then echo "Apple's developer tools are needed. Run: xcode-select --install"; exit 1; fi
 LOG=build.log; : > "$LOG"
-echo "Checking the shared parts…"; swift run -c release coretest 2>&1 | tee -a "$LOG" | tail -1
-swift run mactest 2>&1 | tee -a "$LOG" | grep -E "^ok|FAILED|failed|error:|All good"
+if [ -z "${SKIP_CHECKS:-}" ]; then echo "Checking the shared parts…"; swift run -c release coretest 2>&1 | tee -a "$LOG" | tail -1
+swift run mactest 2>&1 | tee -a "$LOG" | grep -E "^ok|FAILED|failed|error:|All good|^note"; fi
 ARCH=(--arch arm64 --arch x86_64); swift build -c release "${ARCH[@]}" --product QuantiCast >>"$LOG" 2>&1 || { echo "Building for both kinds of Mac didn't work; trying this Mac only."; ARCH=(); swift build -c release --product QuantiCast 2>&1 | tee -a "$LOG" | grep -E "error:" | head -40 || true; }
 BIN="$(swift build -c release ${ARCH[@]+"${ARCH[@]}"} --show-bin-path)/QuantiCast"
 [ -x "$BIN" ] || { echo; echo "The build stopped. Please send back the file build.log."; exit 1; }

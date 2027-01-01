@@ -1,0 +1,123 @@
+# Prepares the Mac App Store version: reports where it stands in App Store Connect, builds the app, signs it for the
+# Mac App Store and has Apple check the package. With the line "upload" in .github/run/mac-appstore it also uploads the build
+# and puts it and the pictures in Store/mac into the draft. It never submits anything for review.
+# Each run makes its own certificates and profiles through the API key and revokes them at the end, like the iPhone one.
+name: Mac App Store package
+on:
+  workflow_dispatch:
+  push:
+    # Claude's working branch: changing .github/run/mac-appstore there starts a run.
+    branches: [claude/project-thread-ximoxb]
+    paths: ['.github/run/mac-appstore']
+permissions:
+  contents: read
+concurrency: { group: mac-appstore, cancel-in-progress: false }
+jobs:
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pyjwt cryptography && /tmp/v/bin/python .github/scripts/asc_state.py
+
+  checks:
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift run -c release coretest && swift run mactest
+
+  record:
+    if: github.event_name == 'workflow_dispatch' # takes several minutes; run by hand after changes to the recorder
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: SKIP_CHECKS=1 bash build.command # the checks job runs them
+      - name: Record this Mac's screen while it is overloaded
+        run: bash Checks/mac/record.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantiClip-Mac-check
+          path: check
+
+  package:
+    runs-on: macos-26-intel # the Apple silicon machines are often all taken
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.upload.outputs.CFBundleShortVersionString }}
+      build: ${{ steps.upload.outputs.CFBundleVersion }}
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: SKIP_CHECKS=1 bash build.command # the checks job runs them
+
+      - name: Make this run's certificates and profiles
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          echo "KEYCHAIN=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"; echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          export KEYCHAIN="$RUNNER_TEMP/signing.keychain-db" ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8" P12_PASSWORD=$(uuidgen); KPASS=$(uuidgen)
+          umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"; mkdir -p ~/.appstoreconnect/private_keys; cp "$ASC_KEY_PATH" ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          python3 -m venv "$RUNNER_TEMP/venv"; "$RUNNER_TEMP/venv/bin/pip" install -q pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc_sign_mac.py setup
+          security create-keychain -p "$KPASS" "$KEYCHAIN"; security set-keychain-settings -lut 3600 "$KEYCHAIN"; security unlock-keychain -p "$KPASS" "$KEYCHAIN"
+          for c in app installer; do security import "$RUNNER_TEMP/signing-mac/$c.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign -f pkcs12; rm "$RUNNER_TEMP/signing-mac/$c.p12"; done
+          security set-key-partition-list -S apple-tool:,apple:,codesign:,productbuild: -s -k "$KPASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+      - name: Sign for the Mac App Store and make the package
+        run: bash .github/scripts/mac_appstore_package.sh
+
+      - name: Have Apple check the package (nothing is uploaded to the store)
+        run: |
+          xcrun altool --validate-app -f dist/QuantiClip.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee validate.log
+          test "${PIPESTATUS[0]}" = 0
+
+      - name: Upload the build, only when asked to (it is not submitted)
+        id: upload
+        run: |
+          grep -qx upload .github/run/mac-appstore || { echo "Not asked to upload"; exit 0; }
+          xcrun altool --upload-app -f dist/QuantiClip.pkg -t macos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee upload.log
+          test "${PIPESTATUS[0]}" = 0 && ! grep -q "ERROR" upload.log
+          for k in CFBundleShortVersionString CFBundleVersion; do echo "$k=$(plutil -extract $k raw dist/QuantiClip.app/Contents/Info.plist)" >> "$GITHUB_OUTPUT"; done
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantiClip-Mac-App-Store
+          path: |
+            dist/QuantiClip.pkg
+            build.log
+            validate.log
+      - if: always()
+        name: Revoke this run's certificates and remove the key
+        run: |
+          [ -f "${ASC_KEY_PATH:-/nonexistent}" ] && "$RUNNER_TEMP/venv/bin/python" .github/scripts/asc_sign_mac.py cleanup
+          security delete-keychain "${KEYCHAIN:-none}" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/AuthKey.p8" ~/.appstoreconnect "$RUNNER_TEMP/signing-mac"
+
+  draft:
+    needs: package
+    if: needs.package.outputs.build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pyjwt cryptography
+      - name: Fill in the draft (it is not submitted)
+        run: /tmp/v/bin/python .github/scripts/asc_draft_mac.py "${{ needs.package.outputs.version }}" "${{ needs.package.outputs.build }}"
+      - if: always()
+        run: /tmp/v/bin/python .github/scripts/asc_state.py
